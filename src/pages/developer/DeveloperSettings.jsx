@@ -1,10 +1,8 @@
 import React, { useState, useRef, useEffect } from "react";
 import LoadingOverlay from "../../components/shared/LoadingOverlay";
-import Button from "../../components/shared/Button";
 import Toast from "../../utils/toast";
 import axios from "../../apis/axios";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
 
 function DeveloperSettings() {
   const navigate = useNavigate();
@@ -14,451 +12,228 @@ function DeveloperSettings() {
   const [profileButtonLoading, setProfileButtonLoading] = useState(false);
   const [passwordButtonLoading, setPasswordButtonLoading] = useState(false);
 
-  // Profile info state
-  const [profile, setProfile] = useState({
-    FirstName: "",
-    LastName: "",
-    ProfileImage: "", // URL or base64 preview
-  });
-
-  // Original profile for change detection
-  const [originalProfile, setOriginalProfile] = useState({
-    FirstName: "",
-    LastName: "",
-    ProfileImage: "",
-  });
-
-  // For new file upload
+  const [profile, setProfile] = useState({ FirstName: "", LastName: "", ProfileImage: "" });
+  const [originalProfile, setOriginalProfile] = useState({ FirstName: "", LastName: "", ProfileImage: "" });
   const [selectedFile, setSelectedFile] = useState(null);
+  const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
 
-  // Password change form state
-  const [passwordForm, setPasswordForm] = useState({
-    currentPassword: "",
-    newPassword: "",
-    confirmPassword: "",
-  });
-
-  const [uploading, setUploading] = useState(false);
-  const [profileSuccess, setProfileSuccess] = useState("");
-  const [profileError, setProfileError] = useState("");
-
-  // Fetch admin data on mount to prefill profile info
   useEffect(() => {
     const fetchAdminData = async () => {
-      setIsLoading(true);
-      setLoadingMessage("Loading your profile...");
-
+      setIsLoading(true); setLoadingMessage("Loading your profile...");
       try {
         const token = localStorage.getItem("developerAuthToken");
-        const res = await axios.get(
-          `${import.meta.env.VITE_DEVELOPER_API_URL}/developer/dashboard`,
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
+        const res = await axios.get(`${import.meta.env.VITE_DEVELOPER_API_URL}/developer/dashboard`, { headers: { Authorization: `Bearer ${token}` } });
         if (res.status === 200 && res.data.admin) {
-          setProfile({
-            FirstName: res.data.admin.FirstName || "",
-            LastName: res.data.admin.LastName || "",
-            ProfileImage: res.data.admin.ProfileImage || "",
-          });
-          setOriginalProfile({
-            FirstName: res.data.admin.FirstName || "",
-            LastName: res.data.admin.LastName || "",
-            ProfileImage: res.data.admin.ProfileImage || "",
-          });
+          setProfile({ FirstName: res.data.admin.FirstName || "", LastName: res.data.admin.LastName || "", ProfileImage: res.data.admin.ProfileImage || "" });
+          setOriginalProfile({ FirstName: res.data.admin.FirstName || "", LastName: res.data.admin.LastName || "", ProfileImage: res.data.admin.ProfileImage || "" });
         }
-      } catch (error) {
-        console.error("Error fetching admin data:", error);
-        Toast.error("Failed to load profile data");
-      } finally {
-        setIsLoading(false);
-      }
+      } catch { Toast.error("Failed to load profile data"); }
+      finally { setIsLoading(false); }
     };
     fetchAdminData();
   }, []);
 
-  // Profile input change handler
-  const handleProfileChange = (e) => {
-    const { name, value } = e.target;
-    setProfile((prev) => ({ ...prev, [name]: value }));
-  };
+  const handleProfileChange = (e) => { const { name, value } = e.target; setProfile(prev => ({ ...prev, [name]: value })); };
 
-  // Profile image select
   const handleImageSelect = (e) => {
     const file = e.target.files[0];
     if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        Toast.warning("Image file should be less than 5MB");
-        return;
-      }
-
+      if (file.size > 5 * 1024 * 1024) { Toast.warning("Image file should be less than 5MB"); return; }
       setSelectedFile(file);
-      setProfile((prev) => ({
-        ...prev,
-        ProfileImage: URL.createObjectURL(file),
-      }));
-      Toast.info("New image selected. Save changes to update your profile.");
+      setProfile(prev => ({ ...prev, ProfileImage: URL.createObjectURL(file) }));
     }
   };
 
   const handleRemoveProfileImage = async () => {
     if (!profile.ProfileImage) return;
-
-    setIsLoading(true);
-    setLoadingMessage("Removing profile image...");
-    setProfileError("");
-    setProfileSuccess("");
-
+    setIsLoading(true); setLoadingMessage("Removing profile image...");
     try {
       const token = localStorage.getItem("developerAuthToken");
-      await axios.delete(
-        `${import.meta.env.VITE_DEVELOPER_API_URL}/developer/profile-image`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-
-      setProfile((prev) => ({ ...prev, ProfileImage: "" }));
-      setSelectedFile(null);
-      Toast.success("Profile image removed successfully");
-    } catch (err) {
-      const errorMessage = err.response?.data?.msg || "Failed to remove profile image.";
-      Toast.error(errorMessage);
-    } finally {
-      setIsLoading(false);
-    }
+      await axios.delete(`${import.meta.env.VITE_DEVELOPER_API_URL}/developer/profile-image`, { headers: { Authorization: `Bearer ${token}` } });
+      setProfile(prev => ({ ...prev, ProfileImage: "" })); setSelectedFile(null);
+      Toast.success("Profile image removed");
+    } catch (err) { Toast.error(err.response?.data?.msg || "Failed to remove profile image."); }
+    finally { setIsLoading(false); }
   };
 
-  // handle logout
   const handleLogout = () => {
-    setIsLoading(true);
-    setLoadingMessage("Logging out...");
-
-    setTimeout(() => {
-      localStorage.clear();
-      navigate(`${import.meta.env.VITE_DEVELOPER_ROUTE}/developer/login`);
-    }, 1000);
+    setIsLoading(true); setLoadingMessage("Signing out...");
+    setTimeout(() => { localStorage.clear(); navigate(`${import.meta.env.VITE_DEVELOPER_ROUTE}/developer/login`); }, 800);
   };
 
-  // Password form change handler
-  const handlePasswordChange = (e) => {
-    setPasswordForm({ ...passwordForm, [e.target.name]: e.target.value });
-  };
+  const handlePasswordChange = (e) => { setPasswordForm({ ...passwordForm, [e.target.name]: e.target.value }); };
 
-  // Detect if profile has changes to enable Save button
-  const profileChanged =
-    profile.FirstName !== originalProfile.FirstName ||
-    profile.LastName !== originalProfile.LastName ||
-    selectedFile !== null;
+  const profileChanged = profile.FirstName !== originalProfile.FirstName || profile.LastName !== originalProfile.LastName || selectedFile !== null;
 
-  // Handle profile save
   const handleProfileSave = async (e) => {
-    e.preventDefault();
-    setProfileButtonLoading(true);
-    setProfileError("");
-    setProfileSuccess("");
-
+    e.preventDefault(); setProfileButtonLoading(true);
     try {
       const token = localStorage.getItem("developerAuthToken");
       const formData = new FormData();
       formData.append("FirstName", profile.FirstName);
       formData.append("LastName", profile.LastName);
-      if (selectedFile) {
-        formData.append("profilePic", selectedFile);
-      }
-
-      await axios.put(
-        `${import.meta.env.VITE_DEVELOPER_API_URL}/developer/update-profile`,
-        formData,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "multipart/form-data",
-          },
-        }
-      );
-
-      setOriginalProfile({
-        FirstName: profile.FirstName,
-        LastName: profile.LastName,
-        ProfileImage: profile.ProfileImage,
-      });
+      if (selectedFile) formData.append("profilePic", selectedFile);
+      await axios.put(`${import.meta.env.VITE_DEVELOPER_API_URL}/developer/update-profile`, formData, { headers: { Authorization: `Bearer ${token}`, "Content-Type": "multipart/form-data" } });
+      setOriginalProfile({ FirstName: profile.FirstName, LastName: profile.LastName, ProfileImage: profile.ProfileImage });
       setSelectedFile(null);
       Toast.success("Profile updated successfully!");
-    } catch (err) {
-      const errorMessage = err.response?.data?.msg || "Failed to update profile.";
-      Toast.error(errorMessage);
-    } finally {
-      setProfileButtonLoading(false);
-    }
+    } catch (err) { Toast.error(err.response?.data?.msg || "Failed to update profile."); }
+    finally { setProfileButtonLoading(false); }
   };
 
-  // Handle password submit
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
-
-    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      Toast.error("New password and confirmation do not match");
-      return;
-    }
-
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) { Toast.error("Passwords do not match"); return; }
     setPasswordButtonLoading(true);
-
     try {
       const token = localStorage.getItem("developerAuthToken");
       const formData = new FormData();
       formData.append("currentPassword", passwordForm.currentPassword);
       formData.append("newPassword", passwordForm.newPassword);
-
-      await axios.put(
-        `${import.meta.env.VITE_DEVELOPER_API_URL}/developer/change-password`,
-        formData,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "multipart/form-data",
-          },
-        }
-      );
-
-      Toast.success("Password updated successfully! Redirecting to login...");
-
-      setTimeout(() => {
-        localStorage.removeItem("developerAuthToken");
-        navigate(`${import.meta.env.VITE_DEVELOPER_ROUTE}/developer/login`);
-      }, 2000);
-    } catch (err) {
-      const errorMessage = err.response?.data?.msg || "Failed to change password. Try again.";
-      Toast.error(errorMessage);
-    } finally {
-      setPasswordButtonLoading(false);
-    }
+      await axios.put(`${import.meta.env.VITE_DEVELOPER_API_URL}/developer/change-password`, formData, { headers: { Authorization: `Bearer ${token}`, "Content-Type": "multipart/form-data" } });
+      Toast.success("Password updated. Redirecting to login...");
+      setTimeout(() => { localStorage.removeItem("developerAuthToken"); navigate(`${import.meta.env.VITE_DEVELOPER_ROUTE}/developer/login`); }, 2000);
+    } catch (err) { Toast.error(err.response?.data?.msg || "Failed to change password."); }
+    finally { setPasswordButtonLoading(false); }
   };
 
-  const developerRoute = import.meta.env.VITE_DEVELOPER_ROUTE;
-
-  const handleGoBack = () => {
-    navigate(`${developerRoute}/developer/dashboard`);
-  };
+  const initials = `${profile.FirstName?.[0] || ''}${profile.LastName?.[0] || ''}`.toUpperCase();
 
   return (
-    <main className="bg-gray-50 min-h-screen">
-      {/* Loading Overlay */}
+    <div style={{ background: "#f0f2f5", minHeight: "100vh" }}>
       <LoadingOverlay loading={isLoading} message={loadingMessage} />
 
-      {/* Main content - full width without sidebar */}
-      <main className="w-full px-4 sm:px-6 lg:px-8 py-6">
-        {/* Go Back Button */}
-        <div className="mb-6">
-          <button
-            onClick={handleGoBack}
-            className="flex items-center gap-2 text-gray-700 hover:text-blue-600 transition-colors font-medium"
-          >
-            <ArrowLeft className="w-5 h-5" />
-            <span>Go Back</span>
-          </button>
+      <div style={{ padding: "20px", maxWidth: "900px" }}>
+        {/* Page Header */}
+        <div style={{ marginBottom: "20px" }}>
+          <div style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", color: "#6b7280", marginBottom: "3px" }}>Account</div>
+          <div style={{ fontSize: "18px", fontWeight: 700, color: "#111827" }}>Settings</div>
         </div>
 
-        <header className="mb-6">
-          <h1 className="text-3xl font-bold text-gray-900">Account Settings</h1>
-          <p className="text-gray-600 mt-2">Manage your profile and security settings</p>
-        </header>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
 
-        <div className="settings-container max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Profile Update Section */}
-          <section className="bg-white shadow-sm rounded-lg p-4 sm:p-8 lg:col-span-1">
-            <h2 className="text-xl sm:text-2xl font-bold mb-4 sm:mb-6 text-gray-800 border-b pb-2">
-              Profile Settings
-            </h2>
-
-            <div className="flex justify-center mb-6">
-              <div className="relative">
-                <div
-                  className="w-24 h-24 sm:w-32 sm:h-32 rounded-full overflow-hidden group cursor-pointer border-4 border-primary-100 shadow-md"
-                  onClick={() => fileInputRef.current.click()}
-                >
-                  <img
-                    src={
-                      profile.ProfileImage ||
-                      "https://icon-library.com/images/default-user-icon/default-user-icon-8.jpg"
-                    }
-                    alt="Profile"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-black bg-opacity-50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-sm font-medium">
-                    {uploading ? "Uploading..." : "Upload Photo"}
+          {/* ── Profile Card ── */}
+          <div className="cr-panel">
+            <div className="cr-panel-header">
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="#374151" strokeWidth="1.8" width="14" height="14"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <span className="cr-panel-title">Profile Settings</span>
+              </div>
+            </div>
+            <div style={{ padding: "20px" }}>
+              {/* Avatar */}
+              <div style={{ display: "flex", alignItems: "center", gap: "16px", marginBottom: "20px", paddingBottom: "16px", borderBottom: "1px solid #e5e7eb" }}>
+                <div style={{ position: "relative", flexShrink: 0 }}>
+                  <div
+                    style={{ width: "64px", height: "64px", borderRadius: "4px", overflow: "hidden", cursor: "pointer", border: "1px solid #d1d5db", position: "relative" }}
+                    onClick={() => fileInputRef.current.click()}
+                  >
+                    {profile.ProfileImage ? (
+                      <img src={profile.ProfileImage} alt="Profile" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    ) : (
+                      <div style={{ width: "100%", height: "100%", background: "#2563eb", display: "flex", alignItems: "center", justifyContent: "center", color: "white", fontWeight: 700, fontSize: "20px" }}>{initials}</div>
+                    )}
+                    <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", opacity: 0, transition: "opacity 0.15s" }}
+                      onMouseEnter={e => e.currentTarget.style.opacity = 1}
+                      onMouseLeave={e => e.currentTarget.style.opacity = 0}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" width="18" height="18"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                    </div>
+                    <input type="file" accept="image/*" onChange={handleImageSelect} ref={fileInputRef} hidden />
                   </div>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageSelect}
-                    ref={fileInputRef}
-                    hidden
-                  />
+                  {profile.ProfileImage && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveProfileImage}
+                      style={{ position: "absolute", top: "-6px", right: "-6px", width: "18px", height: "18px", borderRadius: "50%", background: "#dc2626", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" width="10" height="10"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                  )}
                 </div>
-
-                {/* Trash icon button */}
-                {profile.ProfileImage && (
+                <div>
+                  <div style={{ fontSize: "14px", fontWeight: 700, color: "#111827" }}>{profile.FirstName} {profile.LastName}</div>
+                  <div style={{ fontSize: "11px", color: "#6b7280", marginTop: "2px" }}>Super Administrator</div>
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation(); // Prevent triggering the file input click
-                      handleRemoveProfileImage();
-                    }}
-                    className="absolute top-1 right-1 bg-blue-600 hover:bg-red-700 text-white rounded-full p-1 opacity-80 hover:opacity-100 transition"
-                    aria-label="Remove profile picture"
-                    title="Remove profile picture"
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="h-5 w-5"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5-4h4m-4 0a1 1 0 00-1 1v1h6V4a1 1 0 00-1-1m-4 0h4"
-                      />
-                    </svg>
+                    onClick={() => fileInputRef.current.click()}
+                    className="cr-btn cr-btn-secondary"
+                    style={{ marginTop: "8px", padding: "4px 10px", fontSize: "11px" }}
+                  >Change Photo</button>
+                </div>
+              </div>
+
+              {/* Name Form */}
+              <form onSubmit={handleProfileSave} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                  <div>
+                    <label className="cr-label">First Name</label>
+                    <input type="text" name="FirstName" className="cr-input" value={profile.FirstName} onChange={handleProfileChange} required />
+                  </div>
+                  <div>
+                    <label className="cr-label">Last Name</label>
+                    <input type="text" name="LastName" className="cr-input" value={profile.LastName} onChange={handleProfileChange} required />
+                  </div>
+                </div>
+                {profileChanged && (
+                  <button type="submit" disabled={profileButtonLoading} className="cr-btn cr-btn-primary" style={{ width: "100%", justifyContent: "center" }}>
+                    {profileButtonLoading ? "Saving..." : "Save Changes"}
                   </button>
                 )}
+              </form>
+            </div>
+          </div>
+
+          {/* ── Password Card ── */}
+          <div className="cr-panel">
+            <div className="cr-panel-header">
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="#374151" strokeWidth="1.8" width="14" height="14"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <span className="cr-panel-title">Change Password</span>
               </div>
             </div>
-
-            <form onSubmit={handleProfileSave} className="space-y-5">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div style={{ padding: "20px" }}>
+              <form onSubmit={handlePasswordSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
                 <div>
-                  <label className="block mb-1 text-gray-700 font-medium">
-                    First Name
-                  </label>
-                  <input
-                    type="text"
-                    name="FirstName"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-100"
-                    value={profile.FirstName}
-                    onChange={handleProfileChange}
-                    required
-                  />
+                  <label className="cr-label">Current Password</label>
+                  <input type="password" name="currentPassword" className="cr-input" value={passwordForm.currentPassword} onChange={handlePasswordChange} required />
                 </div>
-
                 <div>
-                  <label className="block mb-1 text-gray-700 font-medium">
-                    Last Name
-                  </label>
-                  <input
-                    type="text"
-                    name="LastName"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-100"
-                    value={profile.LastName}
-                    onChange={handleProfileChange}
-                    required
-                  />
+                  <label className="cr-label">New Password</label>
+                  <input type="password" name="newPassword" className="cr-input" value={passwordForm.newPassword} onChange={handlePasswordChange} required />
                 </div>
-              </div>
-
-              {profileChanged && (
-                <div className="pt-4">
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    isLoading={profileButtonLoading}
-                    disabled={profileButtonLoading}
-                  >
-                    Save Changes
-                  </Button>
+                <div>
+                  <label className="cr-label">Confirm New Password</label>
+                  <input type="password" name="confirmPassword" className="cr-input" value={passwordForm.confirmPassword} onChange={handlePasswordChange} required />
                 </div>
-              )}
-            </form>
-          </section>
-
-          {/* Password Change Section */}
-          <section className="bg-white shadow-sm rounded-lg p-4 sm:p-8 lg:col-span-1">
-            <h2 className="text-xl sm:text-2xl font-bold mb-4 sm:mb-6 text-gray-800 border-b pb-2">
-              Change Password
-            </h2>
-
-            <form onSubmit={handlePasswordSubmit} className="space-y-5">
-              <div>
-                <label className="block mb-1 text-gray-700 font-medium">
-                  Current Password
-                </label>
-                <input
-                  type="password"
-                  name="currentPassword"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-100"
-                  value={passwordForm.currentPassword}
-                  onChange={handlePasswordChange}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block mb-1 text-gray-700 font-medium">
-                  New Password
-                </label>
-                <input
-                  type="password"
-                  name="newPassword"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-100"
-                  value={passwordForm.newPassword}
-                  onChange={handlePasswordChange}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block mb-1 text-gray-700 font-medium">
-                  Confirm New Password
-                </label>
-                <input
-                  type="password"
-                  name="confirmPassword"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-100"
-                  value={passwordForm.confirmPassword}
-                  onChange={handlePasswordChange}
-                  required
-                />
-              </div>
-
-              <div className="pt-4">
-                <Button
-                  type="submit"
-                  variant="primary"
-                  isLoading={passwordButtonLoading}
-                  disabled={passwordButtonLoading}
-                >
-                  Update Password
-                </Button>
-              </div>
-            </form>
-          </section>
-
-          {/* Logout Section */}
-          <section className="bg-white shadow-sm rounded-lg p-4 sm:p-8 col-span-1 lg:col-span-2">
-            <h2 className="text-xl sm:text-2xl font-bold mb-4 sm:mb-6 text-gray-800 border-b pb-2">
-              Account Actions
-            </h2>
-
-            <div className="flex items-center">
-              <Button
-                onClick={handleLogout}
-                variant="danger"
-                icon={
-                  <img
-                    src="/icons/logout.svg"
-                    alt="Logout"
-                    className="w-5 h-5 brightness-0 invert"
-                  />
-                }
-              >
-                Logout from Account
-              </Button>
-              <p className="ml-4 text-gray-500 text-sm">This will log you out of your admin account</p>
+                <button type="submit" disabled={passwordButtonLoading} className="cr-btn cr-btn-primary" style={{ width: "100%", justifyContent: "center" }}>
+                  {passwordButtonLoading ? "Updating..." : "Update Password"}
+                </button>
+              </form>
             </div>
-          </section>
+          </div>
+
+          {/* ── Session / Danger Zone ── */}
+          <div className="cr-panel" style={{ gridColumn: "1 / -1", borderLeft: "3px solid #dc2626" }}>
+            <div className="cr-panel-header" style={{ background: "#fef2f2" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth="1.8" width="14" height="14"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <span className="cr-panel-title" style={{ color: "#b91c1c" }}>Session Control</span>
+              </div>
+            </div>
+            <div style={{ padding: "16px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <div>
+                <div style={{ fontSize: "13px", fontWeight: 600, color: "#111827" }}>Sign Out</div>
+                <div style={{ fontSize: "11px", color: "#6b7280", marginTop: "2px" }}>Terminate the current admin session and return to login</div>
+              </div>
+              <button onClick={handleLogout} className="cr-btn cr-btn-danger">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16,17 21,12 16,7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                Sign Out
+              </button>
+            </div>
+          </div>
         </div>
-      </main>
-    </main>
+      </div>
+    </div>
   );
 }
 

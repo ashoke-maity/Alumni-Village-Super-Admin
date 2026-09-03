@@ -1,14 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import {
-  ChartComponent,
-  SeriesCollectionDirective,
-  SeriesDirective,
-  Inject,
-  DateTime,
-  Legend,
-  Tooltip,
-  LineSeries
-} from '@syncfusion/ej2-react-charts';
 import axios from "../../apis/axios";
 
 const UserActivityChart = () => {
@@ -23,25 +13,18 @@ const UserActivityChart = () => {
         const res = await axios.get(`${import.meta.env.VITE_DEVELOPER_API_URL}/user-activity`, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        // Group activities by month and count registrations and logins
         const activities = res.data.userActivities || [];
-        // Assume activities have a createdAt and type (e.g., 'registration', 'login')
         const monthlyStats = {};
         activities.forEach(act => {
           const date = new Date(act.createdAt);
           const monthKey = `${date.getFullYear()}-${date.getMonth()}`;
           if (!monthlyStats[monthKey]) {
-            monthlyStats[monthKey] = {
-              month: new Date(date.getFullYear(), date.getMonth(), 1),
-              registrations: 0,
-              logins: 0
-            };
+            monthlyStats[monthKey] = { label: date.toLocaleString('default', { month: 'short' }), month: new Date(date.getFullYear(), date.getMonth(), 1), registrations: 0, logins: 0 };
           }
           if (act.type === 'registration') monthlyStats[monthKey].registrations++;
           if (act.type === 'login') monthlyStats[monthKey].logins++;
         });
-        // Convert to array and sort by month
-        const chartData = Object.values(monthlyStats).sort((a, b) => a.month - b.month);
+        const chartData = Object.values(monthlyStats).sort((a, b) => a.month - b.month).slice(-6);
         setUserData(chartData);
       } catch (error) {
         console.error("Error fetching user activity data:", error);
@@ -50,92 +33,55 @@ const UserActivityChart = () => {
         setLoading(false);
       }
     };
-
     fetchUserActivity();
   }, []);
 
-  const primaryxAxis = {
-    valueType: 'DateTime',
-    labelFormat: 'MMM',
-    intervalType: 'Months',
-    edgeLabelPlacement: 'Shift',
-    majorGridLines: { width: 0 }
-  };
-
-  const primaryyAxis = {
-    minimum: 0,
-    maximum: 160,
-    interval: 40,
-    lineStyle: { width: 0 },
-    majorTickLines: { width: 0 },
-    labelFormat: '{value}'
-  };
-
-  const chartArea = { border: { width: 0 } };
-
-  const tooltip = { enable: true, shared: true };
-
-  const legendSettings = {
-    visible: true,
-    position: 'Top',
-    padding: 10
-  };
-
-  const palette = ['#4472C4', '#ED7D31'];
+  const maxVal = Math.max(...userData.map(d => Math.max(d.registrations, d.logins)), 1);
 
   return (
-    <div style={{ background: '#fff', borderRadius: '16px', boxShadow: '0 4px 24px rgba(0,0,0,0.07)', border: '1px solid rgba(0,0,0,0.06)', overflow: 'hidden' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '18px 22px', borderBottom: '1px solid #f1f5f9' }}>
-        <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: 'linear-gradient(135deg, #dc2626 0%, #f87171 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
-          </svg>
+    <div className="cr-panel">
+      <div className="cr-panel-header">
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="#2563eb" strokeWidth="2" width="14" height="14"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <span className="cr-panel-title">User Activity</span>
         </div>
-        <div>
-          <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#0f172a' }}>User Activity</h3>
-          <p style={{ margin: 0, fontSize: '11px', color: '#94a3b8' }}>Registrations &amp; logins over time</p>
+        <div style={{ display: "flex", gap: "12px", fontSize: "11px" }}>
+          <span style={{ display: "flex", alignItems: "center", gap: "4px", color: "#6b7280" }}><span style={{ width: "10px", height: "3px", background: "#2563eb", display: "inline-block", borderRadius: "2px" }} />Registrations</span>
+          <span style={{ display: "flex", alignItems: "center", gap: "4px", color: "#6b7280" }}><span style={{ width: "10px", height: "3px", background: "#16a34a", display: "inline-block", borderRadius: "2px" }} />Logins</span>
         </div>
       </div>
-      <div style={{ padding: '16px 8px' }}>
 
-      {loading ? (
-        <div className="animate-pulse flex flex-col space-y-3">
-          <div className="bg-gray-200 h-40 w-full rounded"></div>
-        </div>
-      ) : (
-        <ChartComponent
-          id="user-activity-chart"
-          primaryXAxis={primaryxAxis}
-          primaryYAxis={primaryyAxis}
-          chartArea={chartArea}
-          tooltip={tooltip}
-          legendSettings={legendSettings}
-          height="350px"
-          palettes={palette}
-        >
-          <Inject services={[LineSeries, DateTime, Legend, Tooltip]} />
-          <SeriesCollectionDirective>
-            <SeriesDirective
-              dataSource={userData}
-              xName='month'
-              yName='registrations'
-              name='New Registrations'
-              type='Line'
-              width={3}
-              marker={{ visible: true, width: 7, height: 7, shape: 'Circle' }}
-            />
-            <SeriesDirective
-              dataSource={userData}
-              xName='month'
-              yName='logins'
-              name='User Logins'
-              type='Line'
-              width={3}
-              marker={{ visible: true, width: 7, height: 7, shape: 'Diamond' }}
-            />
-          </SeriesCollectionDirective>
-        </ChartComponent>
-      )}
+      <div style={{ padding: "16px" }}>
+        {loading ? (
+          <div style={{ height: "180px", display: "flex", alignItems: "center", justifyContent: "center", color: "#9ca3af", fontSize: "13px" }}>Loading activity data...</div>
+        ) : userData.length === 0 ? (
+          <div style={{ height: "180px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", color: "#9ca3af" }}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="32" height="32" style={{ color: "#e5e7eb", marginBottom: "8px" }}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            <div style={{ fontSize: "12px", fontWeight: 600 }}>No activity data yet</div>
+          </div>
+        ) : (
+          <>
+            {/* Bar Chart */}
+            <div style={{ display: "flex", alignItems: "flex-end", gap: "10px", height: "160px", marginBottom: "8px" }}>
+              {userData.map((d, i) => (
+                <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: "2px", height: "100%" }}>
+                  <div style={{ flex: 1, display: "flex", alignItems: "flex-end", gap: "3px", width: "100%" }}>
+                    {/* Registrations bar */}
+                    <div style={{ flex: 1, background: "#2563eb", borderRadius: "2px 2px 0 0", height: `${(d.registrations / maxVal) * 100}%`, minHeight: d.registrations > 0 ? "3px" : "0", transition: "height 0.3s" }} title={`Registrations: ${d.registrations}`} />
+                    {/* Logins bar */}
+                    <div style={{ flex: 1, background: "#16a34a", borderRadius: "2px 2px 0 0", height: `${(d.logins / maxVal) * 100}%`, minHeight: d.logins > 0 ? "3px" : "0", transition: "height 0.3s" }} title={`Logins: ${d.logins}`} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            {/* X-axis labels */}
+            <div style={{ display: "flex", gap: "10px" }}>
+              {userData.map((d, i) => (
+                <div key={i} style={{ flex: 1, textAlign: "center", fontSize: "10px", fontFamily: "'JetBrains Mono', monospace", color: "#9ca3af", fontWeight: 600 }}>{d.label}</div>
+              ))}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

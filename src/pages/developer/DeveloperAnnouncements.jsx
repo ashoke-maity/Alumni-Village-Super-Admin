@@ -1,350 +1,231 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { Header, PageTransition } from '../../components/layout';
-import { Megaphone, Plus, Trash, ExternalLink, Edit } from 'lucide-react';
+import React, { useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import axios from "../../apis/axios";
-import { Button, Skeleton } from '../../components/shared';
-import { Toast } from '../../utils';
-import socket from '../../socket/socket';
+import socket from "../../socket/socket";
+import { PageTransition } from "../../components/layout";
 
-const DeveloperAnnouncements = () => {
-  const navigate = useNavigate();
+const API = import.meta.env.VITE_DEVELOPER_API_URL;
+const TOKEN = () => localStorage.getItem("developerAuthToken");
+
+function timeAgo(dateStr) {
+  if (!dateStr) return "—";
+  const ms = Date.now() - new Date(dateStr);
+  const m = Math.floor(ms / 60000), h = Math.floor(ms / 3600000), d = Math.floor(ms / 86400000);
+  if (m < 1) return "Just now"; if (m < 60) return `${m}m ago`;
+  if (h < 24) return `${h}h ago`; return `${d}d ago`;
+}
+
+export default function DeveloperAnnouncements() {
   const location = useLocation();
-  const developerRoute = import.meta.env.VITE_DEVELOPER_ROUTE;
   const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [showForm, setShowForm] = useState(false);
-  const [formProcessing, setFormProcessing] = useState(false);
-  const [editingId, setEditingId] = useState(null);
-
-
-  // Fetch announcements
-  useEffect(() => {
-    fetchAnnouncements();
-  }, []);
-
-  // WebSocket listeners for real-time announcements
-  useEffect(() => {
-    const handleNewAnnouncement = (ann) => {
-      if (ann.target !== 'admin') {
-        setAnnouncements((prev) => {
-          const exists = prev.some((a) => a._id === ann._id);
-          if (exists) return prev;
-          return [ann, ...prev];
-        });
-      }
-    };
-
-    const handleAnnouncementEdited = (editedAnn) => {
-      if (editedAnn.target !== 'admin') {
-        setAnnouncements((prev) => prev.map((a) => (a._id === editedAnn._id ? editedAnn : a)));
-      }
-    };
-
-    const handleAnnouncementDeleted = (id) => {
-      setAnnouncements((prev) => prev.filter((a) => a._id !== id));
-    };
-
-    socket.on("newAnnouncement", handleNewAnnouncement);
-    socket.on("announcementEdited", handleAnnouncementEdited);
-    socket.on("announcementDeleted", handleAnnouncementDeleted);
-
-    return () => {
-      socket.off("newAnnouncement", handleNewAnnouncement);
-      socket.off("announcementEdited", handleAnnouncementEdited);
-      socket.off("announcementDeleted", handleAnnouncementDeleted);
-    };
-  }, []);
+  const [form, setForm] = useState({ title: "", content: "", type: "info" });
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [editingNoticeId, setEditingNoticeId] = useState(null);
 
   const fetchAnnouncements = async () => {
+    setLoading(true);
     try {
-      setLoading(true);
-      const token = localStorage.getItem("developerAuthToken");
-      const res = await axios.get(
-        `${import.meta.env.VITE_DEVELOPER_API_URL}/developer/get-announcements`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-      if (res.data && res.data.announcements) {
-        // Filter ONLY user focused announcements (default)
-        const userAnnouncements = res.data.announcements.filter(a => a.target !== 'admin');
-        setAnnouncements(userAnnouncements);
-      } else {
-        setAnnouncements([]);
-      }
-    } catch (error) {
-      setError("No announcements yet");
-    } finally {
-      setLoading(false);
-    }
+      const res = await axios.get(`${API}/developer/get-announcements`, {
+        headers: { Authorization: `Bearer ${TOKEN()}` },
+      });
+      setAnnouncements(res.data.announcements || []);
+    } catch (e) { console.error(e); }
+    finally { setLoading(false); }
   };
 
-  // Handler for input changes
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
-  };
+  
+  useEffect(() => {
+    const onNew = (a) => setAnnouncements(prev => [a, ...prev]);
+    const onEdited = (a) => setAnnouncements(prev => prev.map(p => p._id === a._id ? a : p));
+    const onDeleted = (id) => setAnnouncements(prev => prev.filter(a => a._id !== id));
+    socket.on("newAnnouncement", onNew);
+    socket.on("announcementEdited", onEdited);
+    socket.on("announcementDeleted", onDeleted);
+    return () => { 
+      socket.off("newAnnouncement", onNew); 
+      socket.off("announcementEdited", onEdited);
+      socket.off("announcementDeleted", onDeleted); 
+    };
+  }, []);
 
-  // Handler for form submission
+
+  
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setFormProcessing(true);
+    if (!form.title.trim() || !form.content.trim()) { setFormError("Title and message are required."); return; }
+    setSubmitting(true); setFormError("");
     try {
-      const token = localStorage.getItem("developerAuthToken");
-      if (editingId) {
-        // Edit mode: update the announcement
-        const res = await axios.put(
-          `${import.meta.env.VITE_DEVELOPER_API_URL}/developer/update-announcement/${editingId}`,
-          {
-            title: formData.title,
-            content: formData.content,
-          },
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          }
-        );
-        if (res.status === 200) {
-          Toast.success("Announcement updated");
-          setShowForm(false);
-          setAnnouncements(prev => prev.map(a => a._id === editingId ? res.data.announcement : a));
-          resetForm();
-        }
+      if (editingNoticeId) {
+        await axios.put(`${API}/developer/update-announcement/${editingNoticeId}`, { ...form, target: "user" }, {
+          headers: { Authorization: `Bearer ${TOKEN()}` },
+        });
       } else {
-        // Create mode: create a new announcement
-        const res = await axios.post(
-          `${import.meta.env.VITE_DEVELOPER_API_URL}/developer/create-announcement`,
-          {
-            title: formData.title,
-            content: formData.content,
-          },
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          }
-        );
-        if (res.status === 201 || res.status === 200) {
-          Toast.success("Announcement posted");
-          setShowForm(false);
-          setAnnouncements(prev => {
-            const exists = prev.some(a => a._id === res.data.announcement._id);
-            if (exists) return prev;
-            return [res.data.announcement, ...prev];
-          });
-          resetForm();
-        }
+        await axios.post(`${API}/developer/create-announcement`, { ...form, target: "user" }, {
+          headers: { Authorization: `Bearer ${TOKEN()}` },
+        });
       }
-    } catch (error) {
-      Toast.error("Failed to save announcement");
-    } finally {
-      setFormProcessing(false);
-    }
+      setForm({ title: "", content: "", type: "info" });
+      setShowForm(false);
+      setEditingNoticeId(null);
+      fetchAnnouncements();
+    } catch (e) { setFormError(e.response?.data?.message || "An error occurred."); }
+    finally { setSubmitting(false); }
   };
 
-  // Edit announcement
-  const handleEdit = (announcement) => {
-    setFormData({
-      title: announcement.title,
-      content: announcement.content,
-      link: announcement.link || ''
-    });
-    setEditingId(announcement._id);
+  
+  const handleEdit = (a) => {
+    setForm({ title: a.title, content: a.content, type: a.type });
+    setEditingNoticeId(a._id);
     setShowForm(true);
   };
 
-  // Delete announcement
   const handleDelete = async (id) => {
-    if (!window.confirm("Are you sure you want to delete this announcement?")) {
-      return;
-    }
+    if (!window.confirm("Delete this announcement?")) return;
     try {
-      const token = localStorage.getItem("developerAuthToken");
-      await axios.delete(
-        `${import.meta.env.VITE_DEVELOPER_API_URL}/developer/delete-announcement/${id}`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-      Toast.success("Announcement deleted");
-      fetchAnnouncements();
-    } catch (error) {
-      Toast.error("Failed to delete announcement");
-    }
+      await axios.delete(`${API}/developer/delete-announcement/${id}`, {
+        headers: { Authorization: `Bearer ${TOKEN()}` },
+      });
+      setAnnouncements(prev => prev.filter(a => a._id !== id));
+    } catch (e) { alert("Failed to delete."); }
   };
 
-  // Reset form
-  const resetForm = () => {
-    setFormData({
-      title: '',
-      content: '',
-      link: ''
-    });
-    setEditingId(null);
+  const typeConfig = {
+    info:    { label: "INFO",    cls: "cr-badge-blue" },
+    warning: { label: "WARNING", cls: "cr-badge-amber" },
+    urgent:  { label: "URGENT",  cls: "cr-badge-red" },
+    success: { label: "SUCCESS", cls: "cr-badge-green" },
   };
-
-  // Format date
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
-
-  const [formData, setFormData] = useState({
-    title: '',
-    content: '',
-    link: ''
-  });
 
   return (
-    <PageTransition locationKey={location.pathname} className={`dashboard wrapper mt-5 content-center space-y-6 px-2 lg:px-8`}>
-      <header className="header">
-        <article>
-          <Header
-            title={
-              <div className="flex items-center gap-3">
-                <Megaphone size={32} className="text-red-600" />
-                <span>Post an Announcement</span>
-              </div>
-            }
-            description="Create and manage announcements for all users"
-          />
-        </article>
-      </header>
-
-      <div className="bg-white rounded-lg shadow-sm p-5">
-        <div className="flex justify-between items-center mb-5">
-          <h2 className="text-xl font-semibold flex items-center">
-            <Megaphone className="mr-2 text-red-500" size={20} />
-            Announcements
-          </h2>
-          <Button
-            onClick={() => {
-              setShowForm(!showForm);
-              if (!showForm) resetForm();
-            }}
-            variant={showForm ? "secondary" : "primary"}
-            size="sm"
-            icon={showForm ? null : <Plus size={16} />}
+    <PageTransition locationKey={location.pathname}>
+      <div className="cr-page">
+        {/* Page Header */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div>
+            <div style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", color: "#6b7280", marginBottom: "3px" }}>Communications</div>
+            <div style={{ fontSize: "18px", fontWeight: 700, color: "#111827" }}>User Notices</div>
+          </div>
+          <button
+            onClick={() => { setShowForm(!showForm); if(showForm) { setEditingNoticeId(null); setForm({ title: "", content: "", type: "info" }); } }}
+            className={`cr-btn ${showForm ? "cr-btn-secondary" : "cr-btn-primary"}`}
           >
-            {showForm ? "Cancel" : "New Announcement"}
-          </Button>
+            {showForm ? (
+              <><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="13" height="13"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Cancel</>
+            ) : (
+              <><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="13" height="13"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> New Announcement</>
+            )}
+          </button>
         </div>
 
-        {/* Form for adding/editing announcements */}
+        {/* Compose Panel */}
         {showForm && (
-          <div className="mb-6 p-4 border border-red-100 rounded-lg bg-red-50">
-            <h3 className="font-medium mb-3 text-red-800">
-              {editingId ? "Edit Announcement" : "Create New Announcement"}
-            </h3>
-            <form onSubmit={handleSubmit}>
-              <div className="mb-3">
-                <label className="block text-sm font-medium mb-1 text-gray-700">Title</label>
-                <input
-                  type="text"
-                  name="title"
-                  value={formData.title}
-                  onChange={handleInputChange}
-                  className="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-red-500 focus:outline-none"
-                  placeholder="Announcement title"
-                  required
-                />
-              </div>
-              <div className="mb-3">
-                <label className="block text-sm font-medium mb-1 text-gray-700">Content</label>
-                <textarea
-                  name="content"
-                  value={formData.content}
-                  onChange={handleInputChange}
-                  rows="3"
-                  className="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-red-500 focus:outline-none"
-                  placeholder="Announcement content"
-                  required
-                ></textarea>
-              </div>
-              <div className="flex justify-end">
-                <Button
-                  type="submit"
-                  variant="primary"
-                  isLoading={formProcessing}
-                  className="ml-2"
-                >
-                  {editingId ? "Update" : "Post Announcement"}
-                </Button>
-              </div>
-            </form>
+          <div className="cr-panel">
+            <div className="cr-panel-header">
+              <span className="cr-panel-title">{editingNoticeId ? "Edit Announcement" : "Compose Announcement"}</span>
+            </div>
+            <div style={{ padding: "16px" }}>
+              {formError && (
+                <div style={{ background: "#fef2f2", border: "1px solid #fecaca", borderLeft: "3px solid #dc2626", padding: "8px 12px", borderRadius: "3px", fontSize: "12px", color: "#b91c1c", marginBottom: "12px" }}>
+                  {formError}
+                </div>
+              )}
+              <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: "12px" }}>
+                  <div>
+                    <label className="cr-label">Title</label>
+                    <input className="cr-input" value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} placeholder="Announcement title" required />
+                  </div>
+                  <div>
+                    <label className="cr-label">Type</label>
+                    <select className="cr-input" style={{ width: "120px" }} value={form.type} onChange={e => setForm(p => ({ ...p, type: e.target.value }))}>
+                      <option value="info">Info</option>
+                      <option value="warning">Warning</option>
+                      <option value="urgent">Urgent</option>
+                      <option value="success">Success</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="cr-label">Message</label>
+                  <textarea className="cr-input" value={form.content} onChange={e => setForm(p => ({ ...p, content: e.target.value }))} placeholder="Write your announcement here..." rows={4} style={{ resize: "vertical" }} required />
+                </div>
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+                  <button type="button" onClick={() => { setShowForm(false); setEditingNoticeId(null); setForm({ title: "", content: "", type: "info" }); }} className="cr-btn cr-btn-secondary">Cancel</button>
+                  <button type="submit" disabled={submitting} className="cr-btn cr-btn-primary">
+                    {submitting ? "Saving..." : (editingNoticeId ? "Save Changes" : "Post Announcement")}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         )}
 
-        {/* Loading state */}
-        {loading ? (
-          <div className="space-y-4">
-            {[...Array(3)].map((_, i) => (
-              <Skeleton key={i} className="h-24 w-full rounded-lg" />
-            ))}
+        {/* Announcements Table */}
+        <div className="cr-panel">
+          <div className="cr-panel-header">
+            <span className="cr-panel-title">All Announcements</span>
+            {!loading && <span className="cr-badge cr-badge-gray">{announcements.length} total</span>}
           </div>
-        ) : error ? (
-          <div className="text-center py-5 text-red-500">{error}</div>
-        ) : announcements.length === 0 ? (
-          <div className="text-center py-10 text-gray-500">
-            <Megaphone className="mx-auto mb-3 text-gray-300" size={40} />
-            <p>No announcements have been posted yet</p>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {announcements.map((announcement) => (
-              <div key={announcement._id} className="border border-gray-200 rounded-lg p-4 relative hover:shadow-md transition-shadow">
-                <div className="flex justify-between">
-                  <h3 className="font-medium">{announcement.title}</h3>
-                  <div className="flex space-x-2">
-                    <button
-                      onClick={() => handleEdit(announcement)}
-                      className="text-gray-500 hover:text-red-600"
-                      title="Edit"
-                    >
-                      <Edit size={16} />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(announcement._id)}
-                      className="text-red-500 hover:text-red-700"
-                      title="Delete"
-                    >
-                      <Trash size={16} />
-                    </button>
-                  </div>
-                </div>
-                <p className="text-gray-600 text-sm mt-2">{announcement.content}</p>
-                {announcement.link && (
-                  <a
-                    href={announcement.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center text-red-500 text-xs mt-2 hover:underline"
-                  >
-                    <ExternalLink size={12} className="mr-1" />
-                    View link
-                  </a>
-                )}
-                <div className="mt-2 text-xs text-gray-400">
-                  Posted on {formatDate(announcement.createdAt)}
-                  {announcement.updatedAt !== announcement.createdAt && (
-                    <span> (Updated: {formatDate(announcement.updatedAt)})</span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+
+          {loading ? (
+            <div style={{ padding: "32px", textAlign: "center", color: "#9ca3af", fontSize: "13px" }}>Loading announcements...</div>
+          ) : announcements.length === 0 ? (
+            <div style={{ padding: "48px", textAlign: "center", color: "#9ca3af" }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="32" height="32" style={{ margin: "0 auto 10px", display: "block", color: "#d1d5db" }}><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg>
+              <div style={{ fontSize: "13px", fontWeight: 600 }}>No announcements posted yet</div>
+            </div>
+          ) : (
+            <table className="cr-table">
+              <thead>
+                <tr>
+                  <th style={{ width: "80px" }}>Type</th>
+                  <th>Title</th>
+                  <th>Message</th>
+                  <th style={{ width: "100px" }}>Posted</th>
+                  <th style={{ width: "80px" }}></th>
+                </tr>
+              </thead>
+              <tbody>
+                {announcements.map(a => {
+                  const cfg = typeConfig[a.type] || typeConfig.info;
+                  return (
+                    <tr key={a._id}>
+                      <td><span className={`cr-badge ${cfg.cls}`}>{cfg.label}</span></td>
+                      <td style={{ fontWeight: 600, color: "#111827", fontSize: "13px" }}>{a.title}</td>
+                      <td style={{ color: "#6b7280", fontSize: "12px", maxWidth: "300px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.content}</td>
+                      <td style={{ fontSize: "11px", fontFamily: "'JetBrains Mono', monospace", color: "#9ca3af", whiteSpace: "nowrap" }}>{timeAgo(a.createdAt)}</td>
+                      <td style={{ display:"flex", gap:"4px" }}>
+
+                        <button
+                          onClick={() => handleEdit(a)}
+                          className="cr-btn cr-btn-ghost"
+                          style={{ padding: "4px 6px", color: "#9ca3af" }}
+                          onMouseEnter={e => e.currentTarget.style.color = "#3b82f6"}
+                          onMouseLeave={e => e.currentTarget.style.color = "#9ca3af"}
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                        </button>
+                        <button
+                          onClick={() => handleDelete(a._id)}
+                          className="cr-btn cr-btn-ghost"
+                          style={{ padding: "4px 6px", color: "#9ca3af" }}
+                          onMouseEnter={e => e.currentTarget.style.color = "#dc2626"}
+                          onMouseLeave={e => e.currentTarget.style.color = "#9ca3af"}
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
       </div>
     </PageTransition>
   );
-};
-
-export default DeveloperAnnouncements;
-
+}

@@ -1,51 +1,37 @@
 import React, { useState, useEffect } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import axios from "../../apis/axios";
 import socket from '../../socket/socket'
-import { Header, PageTransition } from '../../components/layout'
-import { Plus } from 'lucide-react'
+import { PageTransition } from '../../components/layout'
 import StoryForm from "./forms/StoryForm"
 
-const developerRoute = import.meta.env.VITE_DEVELOPER_ROUTE
 const apiBaseUrl = import.meta.env.VITE_DEVELOPER_API_URL
 
 const DeveloperStories = () => {
-  const navigate = useNavigate()
   const location = useLocation()
   const [stories, setStories] = useState([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
   const [editStoryId, setEditStoryId] = useState(null)
   const [editStory, setEditStory] = useState(null)
   const [showForm, setShowForm] = useState(false);
 
-  // Listen for newly created stories from localStorage
+  // Listen for newly created stories from localStorage (preserved)
   useEffect(() => {
-    // Set up a listener to check localStorage for new stories
     const checkForNewStories = () => {
       try {
         const savedStories = localStorage.getItem('createdStories');
         if (savedStories) {
           const parsedStories = JSON.parse(savedStories);
           if (Array.isArray(parsedStories) && parsedStories.length > 0) {
-            // Only update if we have stories and they're different from current state
             if (stories.length === 0 || JSON.stringify(stories) !== JSON.stringify(parsedStories)) {
               setStories(parsedStories);
             }
           }
         }
-      } catch (e) {
-        console.error("Error checking localStorage stories:", e);
-      }
+      } catch (e) { console.error("Error checking localStorage stories:", e); }
     };
-
-    // Check immediately
     checkForNewStories();
-
-    // Also set up an interval to check periodically
     const intervalId = setInterval(checkForNewStories, 2000);
-
-    // Clear interval on component unmount
     return () => clearInterval(intervalId);
   }, [stories]);
 
@@ -53,267 +39,143 @@ const DeveloperStories = () => {
     try {
       setLoading(true)
       const token = localStorage.getItem("developerAuthToken")
-      // First check localStorage for stories
       const savedStories = localStorage.getItem('createdStories');
       if (savedStories) {
         const parsedStories = JSON.parse(savedStories);
-        if (Array.isArray(parsedStories) && parsedStories.length > 0) {
-          setStories(parsedStories);
-          setError(null);
-          setLoading(false);
-          return;
-        }
+        if (Array.isArray(parsedStories) && parsedStories.length > 0) { setStories(parsedStories); setLoading(false); return; }
       }
-      // Fetch from API
-      const response = await axios.get(`${apiBaseUrl}/developer/stories`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      // Handle different possible response structures
-      let storiesData = []
-      if (response.data.stories) {
-        storiesData = response.data.stories
-      } else if (response.data.data && Array.isArray(response.data.data)) {
-        storiesData = response.data.data
-      } else if (Array.isArray(response.data)) {
-        storiesData = response.data
-      }
-
-      setStories(storiesData)
-      setError(null)
-    } catch (err) {
-      console.error("Error fetching stories:", err)
-      // Set empty array instead of error
-      setStories([])
-      setError(null)
-    } finally {
-      setLoading(false)
-    }
+      const response = await axios.get(`${apiBaseUrl}/developer/stories`, { headers: { Authorization: `Bearer ${token}` } })
+      setStories(response.data.stories || (Array.isArray(response.data.data) && response.data.data) || (Array.isArray(response.data) && response.data) || [])
+    } catch (err) { console.error("Error fetching stories:", err); setStories([]); }
+    finally { setLoading(false) }
   }
 
+  useEffect(() => { fetchStories() }, [])
+
   useEffect(() => {
-    fetchStories()
-  }, [])
-
-  // WebSocket listeners for real-time stories
-  useEffect(() => {
-    const handleNewStory = (newStory) => {
-      setStories((prev) => {
-        const exists = prev.some((s) => s._id === newStory._id);
-        if (exists) return prev;
-        return [newStory, ...prev];
-      });
-    };
-
-    const handleStoryEdited = (editedStory) => {
-      setStories((prev) => prev.map((s) => (s._id === editedStory._id ? editedStory : s)));
-    };
-
-    const handleStoryDeleted = (deletedStoryId) => {
-      setStories((prev) => prev.filter((s) => s._id !== deletedStoryId));
-    };
-
-    socket.on("new_story", handleNewStory);
-    socket.on("storyEdited", handleStoryEdited);
-    socket.on("storyDeleted", handleStoryDeleted);
-
-    return () => {
-      socket.off("new_story", handleNewStory);
-      socket.off("storyEdited", handleStoryEdited);
-      socket.off("storyDeleted", handleStoryDeleted);
-    };
+    const handleNewStory = (s) => setStories(prev => { if (prev.some(x => x._id === s._id)) return prev; return [s, ...prev]; });
+    const handleStoryEdited = (s) => setStories(prev => prev.map(x => x._id === s._id ? s : x));
+    const handleStoryDeleted = (id) => setStories(prev => prev.filter(x => x._id !== id));
+    socket.on("new_story", handleNewStory); socket.on("storyEdited", handleStoryEdited); socket.on("storyDeleted", handleStoryDeleted);
+    return () => { socket.off("new_story", handleNewStory); socket.off("storyEdited", handleStoryEdited); socket.off("storyDeleted", handleStoryDeleted); };
   }, []);
 
-  const handleAddStoryClick = () => {
-    navigate(`${developerRoute}/developer/dashboard/addStories`)
-  }
-
   const handleDeleteStory = async (storyId) => {
-    if (!window.confirm("Are you sure you want to delete this story?")) {
-      return
-    }
-
+    if (!window.confirm("Delete this story?")) return
     try {
       const token = localStorage.getItem("developerAuthToken")
-      // Try to delete from API
+      try { await axios.delete(`${apiBaseUrl}/developer/delete/story/${storyId}`, { headers: { Authorization: `Bearer ${token}` } }) }
+      catch (error) { console.error("API delete failed:", error); return; }
+      setStories(stories.filter(s => s._id !== storyId))
       try {
-        await axios.delete(
-          `${apiBaseUrl}/developer/delete/story/${storyId}`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`
-            }
-          }
-        )
-      } catch (error) {
-        console.error("API delete failed, removing from local state only:", error);
-        return { success: false, msg: error.message };
-      }
-
-      // Remove from state regardless of API success
-      setStories(stories.filter(story => story._id !== storyId))
-
-      // Also update localStorage
-      try {
-        const savedStories = JSON.parse(localStorage.getItem('createdStories') || '[]');
-        const updatedStories = savedStories.filter(story => story._id !== storyId);
-        localStorage.setItem('createdStories', JSON.stringify(updatedStories));
-      } catch (err) {
-        console.error("Error updating localStorage after deletion:", err);
-      }
-
-      alert("Story deleted successfully")
-    } catch (err) {
-      console.error("Error deleting story:", err)
-      alert("Failed to delete story. Please try again.")
-    }
+        const saved = JSON.parse(localStorage.getItem('createdStories') || '[]');
+        localStorage.setItem('createdStories', JSON.stringify(saved.filter(s => s._id !== storyId)));
+      } catch (err) { console.error("Error updating localStorage:", err); }
+    } catch (err) { console.error("Error deleting story:", err); alert("Failed to delete story.") }
   }
 
-  const handleEditStory = (story) => {
-    setEditStoryId(story._id || story.id);
-    setEditStory(story);
-  }
-
-  const handleCancelEdit = () => {
-    setEditStoryId(null);
-    setEditStory(null);
-  }
-
-  const handleEditStorySuccess = (updatedStory) => {
-    setStories((prevStories) => prevStories.map((s) => (s._id === updatedStory._id ? updatedStory : s)));
-    setEditStoryId(null);
-    setEditStory(null);
-  }
-
-  const handleNewStorySuccess = (newStory) => {
-    setStories((prev) => [newStory, ...prev]);
-    setShowForm(false);
-  };
+  const handleEditStory = (story) => { setEditStoryId(story._id || story.id); setEditStory(story); }
+  const handleCancelEdit = () => { setEditStoryId(null); setEditStory(null); }
+  const handleEditStorySuccess = (updated) => { setStories(prev => prev.map(s => s._id === updated._id ? updated : s)); setEditStoryId(null); setEditStory(null); }
+  const handleNewStorySuccess = (newStory) => { setStories(prev => [newStory, ...prev]); setShowForm(false); };
+  const isVideo = (url) => url && (/\.(mp4|webm|ogg)$/i.test(url) || /\/video\/upload\//.test(url));
 
   return (
-    <PageTransition locationKey={location.pathname} className={`dashboard wrapper mt-5 content-center space-y-6 px-2 lg:px-8`}>
-      <header className="header">
-        <article>
-          <Header
-            title="Post a Story"
-            description="Create and manage stories for all users"
-          />
-        </article>
-      </header>
-
-      <div className="bg-white rounded-lg shadow-sm p-5">
-        <div className="flex justify-between items-center mb-5">
-          <h2 className="text-xl font-semibold flex items-center">
-            <img src="/icons/story.png" alt="Stories" className="mr-2 w-5 h-5" />
-            Stories
-          </h2>
-          <button
-            onClick={() => setShowForm(!showForm)}
-            className={`px-4 py-2 rounded-lg text-sm transition-colors font-medium flex items-center gap-2 ${showForm
-              ? "bg-gray-200 text-gray-800 hover:bg-gray-300"
-              : "bg-red-500 text-white hover:bg-red-600"
-              }`}
-          >
-            {showForm ? (
-              "Cancel"
-            ) : (
-              <>
-                <Plus size={16} />
-                New Story
-              </>
-            )}
+    <PageTransition locationKey={location.pathname}>
+      <div className="cr-page">
+        {/* Page Header */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div>
+            <div style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", color: "#6b7280", marginBottom: "3px" }}>Content</div>
+            <div style={{ fontSize: "18px", fontWeight: 700, color: "#111827" }}>Spotlight Stories</div>
+          </div>
+          <button onClick={() => setShowForm(!showForm)} className={`cr-btn ${showForm ? "cr-btn-secondary" : "cr-btn-primary"}`}>
+            {showForm ? "Cancel" : <><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="13" height="13"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> New Story</>}
           </button>
         </div>
 
-        {/* Form for adding stories */}
+        {/* New Story Form */}
         {showForm && (
-          <div className="mb-6 p-4 border border-red-100 rounded-lg bg-red-50">
-            <h3 className="font-medium mb-3 text-red-800">Post a New Story</h3>
-            <StoryForm onSubmitSuccess={handleNewStorySuccess} />
+          <div className="cr-panel">
+            <div className="cr-panel-header"><span className="cr-panel-title">Post New Story</span></div>
+            <div style={{ padding: "16px" }}><StoryForm onSubmitSuccess={handleNewStorySuccess} /></div>
           </div>
         )}
 
-        {loading ? (
-          <div className="animate-pulse space-y-4">
-            {[...Array(3)].map((_, i) => (
-              <div key={i} className="bg-gray-100 h-20 rounded"></div>
-            ))}
+        {/* Stories Table */}
+        <div className="cr-panel">
+          <div className="cr-panel-header">
+            <span className="cr-panel-title">Published Stories</span>
+            {!loading && <span className="cr-badge cr-badge-amber">{stories.length} stories</span>}
           </div>
-        ) : error || stories.length === 0 ? (
-          <div className="text-center py-10 text-gray-500">
-            <img
-              src="/icons/story.png"
-              alt="No stories"
-              className="w-16 h-16 mx-auto mb-3 opacity-30"
-            />
-            <p>No stories have been posted yet</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {stories.map(story => (
-              <div key={story._id || story.id} className="bg-white rounded-xl shadow-md overflow-hidden">
-                {(editStoryId === (story._id || story.id)) ? (
-                  <StoryForm
-                    story={editStory}
-                    editMode
-                    onSubmitSuccess={handleEditStorySuccess}
-                    onCancel={handleCancelEdit}
-                  />
-                ) : (
-                  <>
-                    {(story.mediaUrl || story.media) && (
-                      <div className="w-full h-48 overflow-hidden">
-                        {(story.mediaUrl && story.mediaUrl.match(/\/video\/|\.(mp4|webm|ogg)$/i)) ? (
-                          <video
-                            src={story.mediaUrl || story.media}
-                            className="w-full h-full object-cover"
-                            controls
+
+          {loading ? (
+            <div style={{ padding: "32px", textAlign: "center", color: "#9ca3af", fontSize: "13px" }}>Loading...</div>
+          ) : stories.length === 0 ? (
+            <div style={{ padding: "48px", textAlign: "center", color: "#9ca3af" }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="32" height="32" style={{ margin: "0 auto 10px", display: "block", color: "#d1d5db" }}><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 3"/></svg>
+              <div style={{ fontSize: "13px", fontWeight: 600 }}>No stories posted yet</div>
+            </div>
+          ) : (
+            <table className="cr-table">
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Body Preview</th>
+                  <th style={{ width: "80px" }}>Media</th>
+                  <th style={{ width: "110px" }}>Published</th>
+                  <th style={{ width: "80px" }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stories.map(story => {
+                  const sid = story._id || story.id;
+                  if (editStoryId === sid) {
+                    return (
+                      <tr key={sid}>
+                        <td colSpan={5} style={{ padding: "16px" }}>
+                          <StoryForm
+                            story={editStory}
+                            editMode
+                            onSubmitSuccess={handleEditStorySuccess}
+                            onCancel={handleCancelEdit}
                           />
-                        ) : (
-                          <img
-                            src={story.mediaUrl || story.media}
-                            alt={story.title}
-                            className="w-full h-full object-cover"
-                          />
-                        )}
-                      </div>
-                    )}
-                    <div className="p-5">
-                      <h3 className="text-lg font-bold text-gray-800">{story.title}</h3>
-
-
-
-
-                      <div className="mt-3">
-                        <p className="text-gray-600 text-sm line-clamp-3">{story.storyBody}</p>
-                      </div>
-
-                      {story.createdAt && (
-                        <div className="mt-2 text-xs text-gray-500">
-                          Posted on {new Date(story.createdAt).toLocaleDateString()}
+                        </td>
+                      </tr>
+                    );
+                  }
+                  const media = story.mediaUrl || story.media;
+                  return (
+                    <tr key={sid}>
+                      <td style={{ fontWeight: 600, color: "#111827", maxWidth: "160px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{story.title}</td>
+                      <td style={{ fontSize: "12px", color: "#6b7280", maxWidth: "240px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{story.storyBody || "—"}</td>
+                      <td>
+                        {media
+                          ? isVideo(media) ? <span className="cr-badge cr-badge-purple">VIDEO</span> : <span className="cr-badge cr-badge-blue">IMAGE</span>
+                          : <span className="cr-badge cr-badge-gray">NONE</span>}
+                      </td>
+                      <td style={{ fontSize: "11px", fontFamily: "'JetBrains Mono', monospace", color: "#9ca3af", whiteSpace: "nowrap" }}>
+                        {story.createdAt ? new Date(story.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                      </td>
+                      <td>
+                        <div style={{ display: "flex", gap: "4px" }}>
+                          <button onClick={() => handleEditStory(story)} className="cr-btn cr-btn-ghost" style={{ padding: "4px 6px" }} title="Edit">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="13" height="13"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                          </button>
+                          <button onClick={() => handleDeleteStory(sid)} className="cr-btn cr-btn-ghost" style={{ padding: "4px 6px", color: "#9ca3af" }}
+                            onMouseEnter={e => e.currentTarget.style.color = "#dc2626"}
+                            onMouseLeave={e => e.currentTarget.style.color = "#9ca3af"} title="Delete">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="13" height="13"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+                          </button>
                         </div>
-                      )}
-
-                      <div className="mt-4 pt-3 border-t border-gray-100 flex justify-end gap-2">
-                        <button
-                          onClick={() => handleEditStory(story)}
-                          className="text-red-600 hover:text-red-800 text-sm font-medium"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handleDeleteStory(story._id || story.id)}
-                          className="text-red-600 hover:text-red-800 text-sm font-medium"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
       </div>
     </PageTransition>
   )

@@ -126,8 +126,8 @@ function DeveloperManageAdmins() {
     borderTop: "none",
     borderLeft: "none",
     borderRight: "none",
-    borderBottom: `2px solid ${activeTab === tab ? "#dc2626" : "transparent"}`,
-    color: activeTab === tab ? "#dc2626" : "#6b7280",
+    borderBottom: `2px solid ${activeTab === tab ? "#2563eb" : "transparent"}`,
+    color: activeTab === tab ? "#2563eb" : "#6b7280",
     fontWeight: 600,
     fontSize: "14px",
     cursor: "pointer",
@@ -139,40 +139,23 @@ function DeveloperManageAdmins() {
   });
 
   return (
-    <PageTransition locationKey={location.pathname} className="dashboard wrapper mt-5 content-center space-y-6 px-2 lg:px-8">
-      <header className="header">
-        <article>
-          <Header title="Manage Admins" description="Invite, monitor, and manage all admin accounts" />
-        </article>
-      </header>
+    <PageTransition locationKey={location.pathname}>
+      <div className="cr-page">
 
-      <div style={{ background: "#fff", borderRadius: "16px", border: "1px solid #f1f5f9", overflow: "hidden" }}>
-
-        {/* ── Stats Header ── */}
-        <div style={{ background: "linear-gradient(135deg, #0f172a 0%, #1e293b 100%)", padding: "24px 28px", position: "relative", overflow: "hidden" }}>
-          <div style={{ position: "absolute", inset: 0, backgroundImage: "radial-gradient(circle at 90% 50%, rgba(220,38,38,0.12) 0%, transparent 60%)", pointerEvents: "none" }} />
-          <div style={{ position: "relative", display: "flex", flexWrap: "wrap", gap: "24px", alignItems: "center", justifyContent: "space-between" }}>
-            <div>
-              <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.45)", fontWeight: 700, letterSpacing: "0.8px", marginBottom: "4px" }}>ADMIN MANAGEMENT</div>
-              <div style={{ fontSize: "22px", fontWeight: 800, color: "#fff" }}>🛡️ Admin Control Panel</div>
-              <div style={{ fontSize: "13px", color: "rgba(255,255,255,0.5)", marginTop: "4px" }}>Monitor, manage and invite all platform administrators</div>
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(100px, 1fr))", gap: "12px", flex: 1, maxWidth: "520px" }}>
-              {[
-                { label: "Total Admins",   value: admins.length,   icon: "🛡️", color: "#dc2626" },
-                { label: "Online Now",     value: onlineCount,     icon: "🟢", color: "#22c55e" },
-                { label: "Offline",        value: admins.length - onlineCount, icon: "⚫", color: "#94a3b8" },
-                { label: "Pending Invites",value: pendingInvites,  icon: "📨", color: "#f59e0b" },
-              ].map(s => (
-                <div key={s.label} style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "12px", padding: "12px", textAlign: "center" }}>
-                  <div style={{ fontSize: "16px", marginBottom: "2px" }}>{s.icon}</div>
-                  <div style={{ fontSize: "20px", fontWeight: 800, color: s.color, lineHeight: 1 }}>{loading ? "—" : s.value}</div>
-                  <div style={{ fontSize: "10px", color: "rgba(255,255,255,0.4)", fontWeight: 600, marginTop: "2px" }}>{s.label}</div>
-                </div>
-              ))}
-            </div>
-          </div>
+      {/* Page Header */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div>
+          <div style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", color: "#6b7280", marginBottom: "3px" }}>Admin Management</div>
+          <div style={{ fontSize: "18px", fontWeight: 700, color: "#111827" }}>Admin Control Panel</div>
         </div>
+        <div style={{ display: "flex", gap: "6px" }}>
+          <span className="cr-badge cr-badge-green">{onlineCount} Online</span>
+          <span className="cr-badge cr-badge-gray">{admins.length} Total</span>
+          <span className="cr-badge cr-badge-amber">{pendingInvites} Pending</span>
+        </div>
+      </div>
+
+      <div className="cr-panel">
 
         {/* ── Sub-header: Tabs + Add Button + Search ── */}
         <div style={{ padding: "0 24px", borderBottom: "1px solid #f1f5f9", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
@@ -186,9 +169,9 @@ function DeveloperManageAdmins() {
           </nav>
           <button
             onClick={() => setShowAddModal(true)}
-            style={{ display: "flex", alignItems: "center", gap: "7px", padding: "9px 18px", background: "#dc2626", color: "#fff", border: "none", borderRadius: "10px", fontSize: "13px", fontWeight: 700, cursor: "pointer", transition: "background 0.15s" }}
-            onMouseEnter={e => e.currentTarget.style.background = "#b91c1c"}
-            onMouseLeave={e => e.currentTarget.style.background = "#dc2626"}
+            style={{ display: "flex", alignItems: "center", gap: "7px", padding: "9px 18px", background: "#2563eb", color: "#fff", border: "none", borderRadius: "10px", fontSize: "13px", fontWeight: 700, cursor: "pointer", transition: "background 0.15s" }}
+            onMouseEnter={e => e.currentTarget.style.background = "#1d4ed8"}
+            onMouseLeave={e => e.currentTarget.style.background = "#2563eb"}
           >
             <UserPlus size={15} /> Invite Admin
           </button>
@@ -234,7 +217,7 @@ function DeveloperManageAdmins() {
                       >
                         {/* Avatar with online ring */}
                         <div style={{ position: "relative", flexShrink: 0 }}>
-                          <div style={{ width: "46px", height: "46px", borderRadius: "50%", background: admin.isOnline ? "linear-gradient(135deg, #dc2626 0%, #991b1b 100%)" : "#e2e8f0", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "15px", fontWeight: 800, color: admin.isOnline ? "#fff" : "#94a3b8", border: `2px solid ${admin.isOnline ? "#dc2626" : "#e2e8f0"}` }}>
+                          <div style={{ width: "46px", height: "46px", borderRadius: "50%", background: admin.isOnline ? "linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)" : "#e2e8f0", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "15px", fontWeight: 800, color: admin.isOnline ? "#fff" : "#94a3b8", border: `2px solid ${admin.isOnline ? "#2563eb" : "#e2e8f0"}` }}>
                             {initials}
                           </div>
                           <div style={{ position: "absolute", bottom: "1px", right: "1px", width: "11px", height: "11px", borderRadius: "50%", background: admin.isOnline ? "#22c55e" : "#94a3b8", border: "2px solid #fff", boxShadow: admin.isOnline ? "0 0 0 2px rgba(34,197,94,0.25)" : "none" }} />
@@ -385,6 +368,7 @@ function DeveloperManageAdmins() {
           onSuccess={() => { setShowPassModal(false); setSelectedAdmin(null); }}
         />
       )}
+      </div>
     </PageTransition>
   );
 }
@@ -439,7 +423,7 @@ function AddAdminModal({ onClose, onSuccess }) {
           </div>
           <div style={{ display: "flex", gap: "10px", paddingTop: "6px" }}>
             <button type="button" onClick={onClose} style={{ flex: 1, padding: "10px", border: "1.5px solid #e2e8f0", borderRadius: "9px", background: "#fff", color: "#475569", fontWeight: 700, fontSize: "13px", cursor: "pointer" }}>Cancel</button>
-            <button type="submit" disabled={loading} style={{ flex: 1, padding: "10px", border: "none", borderRadius: "9px", background: loading ? "#e2e8f0" : "#dc2626", color: "#fff", fontWeight: 700, fontSize: "13px", cursor: loading ? "not-allowed" : "pointer" }}>
+            <button type="submit" disabled={loading} style={{ flex: 1, padding: "10px", border: "none", borderRadius: "9px", background: loading ? "#e2e8f0" : "#2563eb", color: "#fff", fontWeight: 700, fontSize: "13px", cursor: loading ? "not-allowed" : "pointer" }}>
               {loading ? "Sending…" : "Send Invitation"}
             </button>
           </div>

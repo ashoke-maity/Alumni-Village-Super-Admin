@@ -1,260 +1,204 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "../../apis/axios";
-import { jwtDecode } from "jwt-decode";
-import { User, Lock, Eye, EyeOff, Mail } from "lucide-react";
-import LoadingOverlay from "../../components/shared/LoadingOverlay";
-import Toast from "../../utils/toast";
 
 function DeveloperLogin() {
-    const navigate = useNavigate();
-    const [loginMethod, setLoginMethod] = useState("developerID"); // "developerID" or "email"
-    const [DeveloperID, setDeveloperID] = useState("");
-    const [Email, setEmail] = useState("");
-    const [Password, setPassword] = useState("");
-    const [error, setError] = useState("");
-    const [loading, setLoading] = useState(false);
-    const [showPassword, setShowPassword] = useState(false);
-    const [tempImage, setTempImage] = useState(null);
-    const developerRoute = import.meta.env.VITE_DEVELOPER_ROUTE;
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ DeveloperID: "", Password: "" });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [showPass, setShowPass] = useState(false);
+  const developerRoute = import.meta.env.VITE_DEVELOPER_ROUTE;
 
-    // Load temp image (profile pic) once if it exists
-    useEffect(() => {
-        const checkSession = () => {
-            const token = localStorage.getItem("developerAuthToken");
-            if (token) {
-                try {
-                    const decoded = jwtDecode(token);
-                    if (decoded.Role === 'developer') {
-                        navigate(`${developerRoute}/developer/dashboard`, { replace: true });
-                    }
-                } catch (e) {
-                    // Invalid token, stay on login
-                }
-            }
-        };
-        checkSession();
+  const handleChange = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+    if (error) setError("");
+  };
 
-        const image = localStorage.getItem("tempProfilePic");
-        if (image) {
-            setTempImage(image);
-            localStorage.removeItem("tempProfilePic"); // clear after one use
-            Toast.success("Profile updated successfully!");
-        }
-    }, [navigate, developerRoute]);
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!form.DeveloperID.trim() || !form.Password.trim()) {
+      setError("Super Admin Key and password are required.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await axios.post(
+        `${import.meta.env.VITE_DEVELOPER_API_URL}/developer/login`,
+        { DeveloperID: form.DeveloperID, Password: form.Password }
+      );
+      if (res.data.status === 1) {
+        localStorage.setItem("developerAuthToken", res.data.token);
+        navigate(`${developerRoute}/developer/dashboard`);
+      } else {
+        setError(res.data.msg || "Invalid credentials.");
+      }
+    } catch (err) {
+      setError(err.response?.data?.msg || "Authentication failed. Check your credentials.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    const handleLogin = async (e) => {
-        e.preventDefault();
-        setLoading(true);
-        setError("");
+  return (
+    <div style={{ minHeight: "100vh", background: "#f0f2f5", display: "flex", alignItems: "center", justifyContent: "center", padding: "20px" }}>
+      <div style={{ width: "100%", maxWidth: "820px", display: "grid", gridTemplateColumns: "1fr 1fr", background: "#fff", border: "1px solid #dde1e7", borderRadius: "6px", overflow: "hidden", boxShadow: "0 4px 24px rgba(0,0,0,0.08)" }}>
 
-        try {
-            const loginData = {
-                Password,
-                ...(loginMethod === "developerID" ? { DeveloperID } : { Email })
-            };
+        {/* ── Left: Brand Panel ── */}
+        <div style={{ background: "#1a1d23", padding: "48px 40px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "24px" }}>
 
-            // Using specific endpoint for developer login
-            const response = await axios.post(
-                `${import.meta.env.VITE_DEVELOPER_API_URL}/developer/login`,
-                loginData
-            );
-
-            if (response.data.status === 1) {
-                // Verify role if necessary, though backend should handle it
-                localStorage.setItem("developerAuthToken", response.data.token);
-                localStorage.setItem("developerData", JSON.stringify(response.data.admin)); // Reusing admin object structure
-                Toast.success("Login successful! Redirecting to dashboard...");
-                setTimeout(() => {
-                    navigate(`${developerRoute}/developer/dashboard`);
-                }, 1000);
-            } else {
-                setError(response.data.msg || "Login failed");
-                Toast.error(response.data.msg || "Login failed");
-            }
-        } catch (error) {
-            console.log("Axios error:", error);
-            let errorMessage = "An error occurred. Please try again later.";
-
-            if (error.response) {
-                console.error("Error response:", error.response.data);
-                errorMessage = error.response.data.msg || errorMessage;
-            } else {
-                console.error("Request error:", error);
-            }
-
-            setError(errorMessage);
-            Toast.error(errorMessage);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 to-gray-800 px-4 py-12">
-            <LoadingOverlay loading={loading} message="Signing in..." />
-
-            <div className="w-full max-w-md">
-                <div className="relative bg-white dark:bg-gray-800 rounded-xl shadow-2xl overflow-hidden">
-                    {/* Gradient accent at top */}
-                    <div className="absolute inset-x-0 top-0 h-2 bg-gradient-to-r from-blue-500 via-blue-500 to-blue-600"></div>
-
-                    <div className="px-8 pt-12 pb-8">
-                        {/* Image Preview Section */}
-                        {tempImage && (
-                            <div className="text-center mb-6">
-                                <img
-                                    src={tempImage}
-                                    alt="Updated Profile"
-                                    className="w-24 h-24 rounded-full mx-auto object-cover border-2 border-blue-500 shadow"
-                                />
-                                <p className="text-sm text-gray-500 mt-2">Your new profile picture</p>
-                            </div>
-                        )}
-
-                        {/* Logo and title */}
-                        <div className="flex flex-col items-center mb-8">
-                            <img
-                                src="/images/Techno_logo.png"
-                                alt="Techno Logo"
-                                className="h-24 w-auto mb-4 object-contain"
-                            />
-                            <h1 className="text-2xl font-bold text-gray-800 dark:text-white">TIG Alumni Village Developer Portal</h1>
-                            <p className="mt-2 text-sm text-gray-600 dark:text-gray-400 text-center">
-                                Managing Platform Development
-                            </p>
-                        </div>
-
-                        {/* Login Method Toggle */}
-                        <div className="mb-6">
-                            <div className="flex bg-gray-100 rounded-lg p-1">
-                                <button
-                                    type="button"
-                                    onClick={() => setLoginMethod("developerID")}
-                                    className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors ${loginMethod === "developerID"
-                                        ? "bg-white text-blue-600 shadow-sm"
-                                        : "text-gray-600 hover:text-gray-900"
-                                        }`}
-                                >
-                                    <User className="w-4 h-4 inline mr-2" />
-                                    Developer ID
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setLoginMethod("email")}
-                                    className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors ${loginMethod === "email"
-                                        ? "bg-white text-blue-600 shadow-sm"
-                                        : "text-gray-600 hover:text-gray-900"
-                                        }`}
-                                >
-                                    <Mail className="w-4 h-4 inline mr-2" />
-                                    Email
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* Error message */}
-                        {error && (
-                            <div className="mb-6 p-3 bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg">
-                                {error}
-                            </div>
-                        )}
-
-                        <form onSubmit={handleLogin} className="space-y-6">
-                            {/* Developer ID or Email field */}
-                            <div className="space-y-2">
-                                <label htmlFor={loginMethod} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                    {loginMethod === "developerID" ? "Developer ID" : "Email Address"}
-                                </label>
-                                <div className="relative rounded-md">
-                                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                        {loginMethod === "developerID" ? (
-                                            <User className="h-5 w-5 text-gray-400" />
-                                        ) : (
-                                            <Mail className="h-5 w-5 text-gray-400" />
-                                        )}
-                                    </div>
-                                    <input
-                                        id={loginMethod}
-                                        name={loginMethod}
-                                        type={loginMethod === "developerID" ? "text" : "email"}
-                                        required
-                                        value={loginMethod === "developerID" ? DeveloperID : Email}
-                                        onChange={(e) => {
-                                            if (loginMethod === "developerID") {
-                                                setDeveloperID(e.target.value.trim());
-                                            } else {
-                                                setEmail(e.target.value.trim());
-                                            }
-                                        }}
-                                        className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
-                                        placeholder={loginMethod === "developerID" ? "Enter your Developer ID" : "Enter your email address"}
-                                    />
-                                </div>
-                            </div>
-
-                            {/* Password field */}
-                            <div className="space-y-2">
-                                <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                    Password
-                                </label>
-                                <div className="relative rounded-md">
-                                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                        <Lock className="h-5 w-5 text-gray-400" />
-                                    </div>
-                                    <input
-                                        id="password"
-                                        name="Password"
-                                        type={showPassword ? "text" : "password"}
-                                        autoComplete="current-password"
-                                        required
-                                        value={Password}
-                                        onChange={(e) => setPassword(e.target.value.trim())}
-                                        className="block w-full pl-10 pr-10 py-2.5 border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
-                                        placeholder="••••••••"
-                                    />
-                                    <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
-                                        <button
-                                            type="button"
-                                            onClick={() => setShowPassword(!showPassword)}
-                                            className="text-gray-400 hover:text-gray-600 focus:outline-none"
-                                        >
-                                            {showPassword ? (
-                                                <EyeOff className="h-5 w-5" />
-                                            ) : (
-                                                <Eye className="h-5 w-5" />
-                                            )}
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Submit button */}
-                            <button
-                                type="submit"
-                                disabled={loading}
-                                className={`w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-gradient-to-r from-blue-500 to-blue-500 hover:from-blue-600 hover:to-blue-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors duration-200 ${loading ? "opacity-70 cursor-not-allowed" : ""
-                                    }`}
-                            >
-                                {loading ? (
-                                    <>
-                                        <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                        </svg>
-                                        Signing In...
-                                    </>
-                                ) : (
-                                    "Sign In"
-                                )}
-                            </button>
-                        </form>
-
-                    </div>
-                </div>
+          {/* Tech Logo */}
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "20px" }}>
+            {/* Hexagonal tech emblem */}
+            <div style={{ position: "relative", width: "90px", height: "90px" }}>
+              {/* Outer ring */}
+              <svg viewBox="0 0 90 90" width="90" height="90" style={{ position: "absolute", top: 0, left: 0 }}>
+                <polygon
+                  points="45,4 82,24 82,66 45,86 8,66 8,24"
+                  fill="none"
+                  stroke="#2563eb"
+                  strokeWidth="1.5"
+                  opacity="0.4"
+                />
+                <polygon
+                  points="45,12 74,29 74,61 45,78 16,61 16,29"
+                  fill="none"
+                  stroke="#2563eb"
+                  strokeWidth="1"
+                  opacity="0.3"
+                />
+                {/* Inner fill */}
+                <polygon
+                  points="45,18 69,32 69,58 45,72 21,58 21,32"
+                  fill="#1e2433"
+                  stroke="#2563eb"
+                  strokeWidth="1.5"
+                />
+                {/* Center person icon */}
+                <circle cx="45" cy="36" r="8" fill="#2563eb" />
+                <path d="M27 62c0-9.9 8.1-18 18-18s18 8.1 18 18" fill="#2563eb" />
+              </svg>
             </div>
+
+            {/* Name */}
+            <div style={{ textAlign: "center" }}>
+              <div style={{ fontSize: "20px", fontWeight: 800, color: "#e2e8f0", letterSpacing: "0.02em", lineHeight: 1.2 }}>
+                Alumni Connect
+              </div>
+              <div style={{ fontSize: "11px", fontWeight: 600, color: "#2563eb", letterSpacing: "0.18em", textTransform: "uppercase", marginTop: "6px" }}>
+                Control Room
+              </div>
+              {/* Accent line */}
+              <div style={{ width: "40px", height: "2px", background: "#2563eb", margin: "10px auto 0", borderRadius: "1px" }} />
+            </div>
+          </div>
+
+          {/* Subtle tagline */}
+          <div style={{ fontSize: "11px", color: "#374151", textAlign: "center", lineHeight: 1.8, marginTop: "4px" }}>
+            Authorised personnel only.<br />All sessions are monitored.
+          </div>
         </div>
-    );
+
+        {/* ── Right: Login Form ── */}
+        <div style={{ padding: "48px 40px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
+          <div style={{ marginBottom: "30px" }}>
+            <div style={{ fontSize: "10px", fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: "#9ca3af", marginBottom: "6px" }}>
+              Authentication
+            </div>
+            <div style={{ fontSize: "22px", fontWeight: 700, color: "#111827" }}>Sign in</div>
+            <div style={{ fontSize: "12px", color: "#6b7280", marginTop: "4px" }}>
+              Enter your credentials to access the control room.
+            </div>
+          </div>
+
+          {error && (
+            <div style={{ background: "#fef2f2", border: "1px solid #fecaca", borderLeft: "3px solid #dc2626", borderRadius: "4px", padding: "10px 14px", marginBottom: "18px", fontSize: "12px", color: "#b91c1c", display: "flex", alignItems: "center", gap: "8px" }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14">
+                <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+            <div>
+              <label className="cr-label">Super Admin Key</label>
+              <input
+                type="text"
+                name="DeveloperID"
+                className="cr-input"
+                placeholder="Enter your super admin key"
+                value={form.DeveloperID}
+                onChange={handleChange}
+                autoComplete="username"
+                autoFocus
+                required
+              />
+            </div>
+
+            <div>
+              <label className="cr-label">Password</label>
+              <div style={{ position: "relative" }}>
+                <input
+                  type={showPass ? "text" : "password"}
+                  name="Password"
+                  className="cr-input"
+                  placeholder="Enter your password"
+                  value={form.Password}
+                  onChange={handleChange}
+                  autoComplete="current-password"
+                  style={{ paddingRight: "40px" }}
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass(!showPass)}
+                  style={{ position: "absolute", right: "10px", top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "#9ca3af", padding: "2px", display: "flex" }}
+                  title={showPass ? "Hide password" : "Show password"}
+                >
+                  {showPass ? (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16">
+                      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+                      <line x1="1" y1="1" x2="23" y2="23"/>
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                      <circle cx="12" cy="12" r="3"/>
+                    </svg>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="cr-btn cr-btn-primary"
+              style={{ width: "100%", padding: "11px", justifyContent: "center", fontSize: "13px", marginTop: "6px" }}
+            >
+              {loading ? (
+                <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <span style={{ width: "14px", height: "14px", border: "2px solid rgba(255,255,255,0.3)", borderTopColor: "white", borderRadius: "50%", display: "inline-block", animation: "spin 0.7s linear infinite" }} />
+                  Authenticating...
+                </span>
+              ) : (
+                <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14">
+                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+                    <polyline points="10,17 15,12 10,7"/>
+                    <line x1="15" y1="12" x2="3" y2="12"/>
+                  </svg>
+                  Access Control Room
+                </span>
+              )}
+            </button>
+          </form>
+        </div>
+      </div>
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+    </div>
+  );
 }
 
 export default DeveloperLogin;

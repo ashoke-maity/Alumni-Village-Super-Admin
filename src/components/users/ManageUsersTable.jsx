@@ -1,12 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import {
-  ColumnDirective,
-  ColumnsDirective,
-  GridComponent,
-  Inject,
-  Page,
-} from "@syncfusion/ej2-react-grids";
-import { cn, formatDate } from "../../utils/helpers";
+import { formatDate } from "../../utils/helpers";
 import { Skeleton } from "../shared";
 import Toast from "../../utils/toast";
 import axios from "../../apis/axios";
@@ -14,460 +7,280 @@ import socket from '../../socket/socket';
 import { Pencil, Trash2 } from "lucide-react";
 import EditUserModal from './EditUserModal';
 
+const ROLE_BADGE = {
+  student: 'cr-badge-blue',
+  alumni:  'cr-badge-green',
+  faculty: 'cr-badge-amber',
+  user:    'cr-badge-gray',
+};
+
 export default function ManageUsersTable({ apiUrl = import.meta.env.VITE_ADMIN_API_URL, tokenKey = "authToken" }) {
   const [users, setUsers] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [filteredUsers, setFilteredUsers] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
-  const pageSize = 5;
+  const PAGE_SIZE = 10;
+
+  // ── Data fetching ──────────────────────────────────────────
+  useEffect(() => { fetchUsers(); }, []);
 
   useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.innerWidth < 768);
-    };
-
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  useEffect(() => {
-    fetchUsers();
-  }, []);
-
-  // WebSocket listeners for real-time user updates
-  useEffect(() => {
-    const handleUserRegistered = (newUser) => {
-      const formatted = {
-        id: newUser._id,
-        name: `${newUser.FirstName} ${newUser.LastName}`,
-        email: newUser.Email,
-        joinedAt: new Date(newUser.createdAt).toISOString().split("T")[0],
-        createdAt: newUser.createdAt,
-        updatedAt: newUser.updatedAt ? new Date(newUser.updatedAt).toISOString() : null,
-        status: newUser.Role || "user",
-        plainPassword: newUser.plainPassword,
-        permissions: newUser.permissions || {
-          create: false,
-          read: true,
-          update: false,
-          delete: false,
-        },
-        isGoogleUser: newUser.isGoogleUser,
-        profilePic: newUser.isGoogleUser && newUser.profileImage ? newUser.profileImage : (newUser.profileImage && newUser.profileImage.trim() !== ''
-          ? (newUser.profileImage.startsWith('http')
-            ? newUser.profileImage
-            : `${apiUrl.replace(/\/$/, '')}/${newUser.profileImage.replace(/^\//, '')}`)
+    const fmt = (u) => ({
+      id: u._id,
+      name: `${u.FirstName} ${u.LastName}`,
+      email: u.Email,
+      createdAt: u.createdAt,
+      updatedAt: u.updatedAt || null,
+      status: u.Role || u.collegeStatus || "user",
+      plainPassword: u.plainPassword,
+      isGoogleUser: u.isGoogleUser,
+      profilePic: u.isGoogleUser && u.profileImage
+        ? u.profileImage
+        : (u.profileImage?.trim()
+          ? (u.profileImage.startsWith('http') ? u.profileImage : `${apiUrl.replace(/\/$/, '')}/${u.profileImage.replace(/^\//, '')}`)
           : null),
-      };
+    });
 
-      setUsers((prev) => {
-        const exists = prev.some((u) => u.id === formatted.id);
-        if (exists) return prev;
-        return [formatted, ...prev];
-      });
-      setFilteredUsers((prev) => {
-        const exists = prev.some((u) => u.id === formatted.id);
-        if (exists) return prev;
-        return [formatted, ...prev];
-      });
-    };
+    const handleReg  = (u) => { const f = fmt(u); setUsers(p => p.some(x => x.id === f.id) ? p : [f, ...p]); };
+    const handleUpd  = (u) => { const f = fmt(u); setUsers(p => p.map(x => x.id === f.id ? f : x)); };
+    const handleDel  = (id) => setUsers(p => p.filter(x => x.id !== id));
 
-    const handleUserUpdated = (updatedUser) => {
-      const formatted = {
-        id: updatedUser._id,
-        name: `${updatedUser.FirstName} ${updatedUser.LastName}`,
-        email: updatedUser.Email,
-        joinedAt: new Date(updatedUser.createdAt).toISOString().split("T")[0],
-        createdAt: updatedUser.createdAt,
-        updatedAt: updatedUser.updatedAt ? new Date(updatedUser.updatedAt).toISOString() : null,
-        status: updatedUser.Role || "user",
-        plainPassword: updatedUser.plainPassword,
-        permissions: updatedUser.permissions || {
-          create: false,
-          read: true,
-          update: false,
-          delete: false,
-        },
-        isGoogleUser: updatedUser.isGoogleUser,
-        profilePic: updatedUser.isGoogleUser && updatedUser.profileImage ? updatedUser.profileImage : (updatedUser.profileImage && updatedUser.profileImage.trim() !== ''
-          ? (updatedUser.profileImage.startsWith('http')
-            ? updatedUser.profileImage
-            : `${apiUrl.replace(/\/$/, '')}/${updatedUser.profileImage.replace(/^\//, '')}`)
-          : null),
-      };
-
-      const updateFunc = (u) => (u.id === formatted.id ? formatted : u);
-      setUsers((prev) => prev.map(updateFunc));
-      setFilteredUsers((prev) => prev.map(updateFunc));
-    };
-
-    const handleUserDeleted = (deletedUserId) => {
-      const filterFunc = (u) => u.id !== deletedUserId;
-      setUsers((prev) => prev.filter(filterFunc));
-      setFilteredUsers((prev) => prev.filter(filterFunc));
-    };
-
-    socket.on("userRegistered", handleUserRegistered);
-    socket.on("userUpdated", handleUserUpdated);
-    socket.on("userDeleted", handleUserDeleted);
-
+    socket.on("userRegistered", handleReg);
+    socket.on("userUpdated",    handleUpd);
+    socket.on("userDeleted",    handleDel);
     return () => {
-      socket.off("userRegistered", handleUserRegistered);
-      socket.off("userUpdated", handleUserUpdated);
-      socket.off("userDeleted", handleUserDeleted);
+      socket.off("userRegistered", handleReg);
+      socket.off("userUpdated",    handleUpd);
+      socket.off("userDeleted",    handleDel);
     };
   }, [apiUrl]);
 
   const fetchUsers = async () => {
     setIsLoading(true);
     try {
-      const response = await axios.get(
-        `${apiUrl}/users`,
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem(tokenKey)}`,
-          },
-        }
-      );
-
-      if (response.data.status === 1) {
-        const formattedUsers = response.data.users.map((user) => ({
-          id: user._id,
-          name: `${user.FirstName} ${user.LastName}`,
-          email: user.Email,
-          joinedAt: new Date(user.createdAt).toISOString().split("T")[0],
-          createdAt: user.createdAt,
-          updatedAt: user.updatedAt
-            ? new Date(user.updatedAt).toISOString()
-            : null,
-          status: user.Role || "user",
-          plainPassword: user.plainPassword, // Added field for display
-          permissions: user.permissions || {
-            create: false,
-            read: true,
-            update: false,
-            delete: false,
-          },
-          isGoogleUser: user.isGoogleUser,
-          profilePic: user.isGoogleUser && user.profileImage ? user.profileImage : (user.profileImage && user.profileImage.trim() !== ''
-            ? (user.profileImage.startsWith('http')
-              ? user.profileImage
-              : `${apiUrl.replace(/\/$/, '')}/${user.profileImage.replace(/^\//, '')}`)
-            : null),
+      const res = await axios.get(`${apiUrl}/users`, { headers: { Authorization: `Bearer ${localStorage.getItem(tokenKey)}` } });
+      if (res.data.status === 1) {
+        const formatted = res.data.users.map(u => ({
+          id: u._id,
+          name: `${u.FirstName} ${u.LastName}`,
+          email: u.Email,
+          createdAt: u.createdAt,
+          updatedAt: u.updatedAt || null,
+          status: u.Role || u.collegeStatus || "user",
+          plainPassword: u.plainPassword,
+          isGoogleUser: u.isGoogleUser,
+          profilePic: u.isGoogleUser && u.profileImage
+            ? u.profileImage
+            : (u.profileImage?.trim()
+              ? (u.profileImage.startsWith('http') ? u.profileImage : `${apiUrl.replace(/\/$/, '')}/${u.profileImage.replace(/^\//, '')}`)
+              : null),
         }));
-        setUsers(formattedUsers);
-        setFilteredUsers(formattedUsers);
+        setUsers(formatted);
       } else {
-        Toast.error("Error fetching users: " + response.data.msg);
+        Toast.error("Error fetching users: " + res.data.msg);
       }
     } catch (err) {
       console.error("Failed to fetch users:", err);
       Toast.error("Failed to fetch users");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleSearch = (e) => {
-    const query = e.target.value;
-    setSearchQuery(query);
-
-    if (query) {
-      const result = users.filter(
-        (user) =>
-          user.email.toLowerCase().includes(query.toLowerCase()) ||
-          user.name.toLowerCase().includes(query.toLowerCase())
-      );
-      setFilteredUsers(result);
-    } else {
-      setFilteredUsers(users);
-    }
-  };
-
-  const handlePageChange = (args) => {
-    setCurrentPage(args.currentPage);
+    } finally { setIsLoading(false); }
   };
 
   const handleDelete = async (userId) => {
-    if (!window.confirm("Are you sure you want to delete this user?")) return;
-
+    if (!window.confirm("Delete this user? This cannot be undone.")) return;
     setIsLoading(true);
     try {
-      const response = await axios.delete(
-        `${apiUrl}/delete/user`,
-        {
-          data: { userID: userId },
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem(tokenKey)}`,
-          },
-        }
-      );
-
-      if (response.data.status === 1) {
-        const updatedUsers = users.filter((user) => user.id !== userId);
-        setUsers(updatedUsers);
-        setFilteredUsers(updatedUsers);
+      const res = await axios.delete(`${apiUrl}/delete/user`, {
+        data: { userID: userId },
+        headers: { Authorization: `Bearer ${localStorage.getItem(tokenKey)}` },
+      });
+      if (res.data.status === 1) {
+        setUsers(p => p.filter(u => u.id !== userId));
         Toast.success("User deleted successfully");
-      } else {
-        Toast.error("Failed to delete user: " + response.data.msg);
-      }
-    } catch (error) {
-      console.error("Error deleting user:", error);
-      Toast.error("An error occurred while deleting the user");
-    } finally {
-      setIsLoading(false);
-    }
+      } else { Toast.error("Failed: " + res.data.msg); }
+    } catch (e) { Toast.error("An error occurred"); }
+    finally { setIsLoading(false); }
   };
 
   const handleEdit = (userId) => {
-    const user = users.find((u) => u.id === userId);
-    if (user) {
-      setSelectedUser(user);
-      setShowEditModal(true);
-    }
+    const u = users.find(u => u.id === userId);
+    if (u) { setSelectedUser(u); setShowEditModal(true); }
   };
 
-  const handleEditSuccess = (updatedUser) => {
-    // Update local state
-    const updatedUsers = users.map((user) =>
-      user.id === updatedUser._id ? {
-        ...user,
-        name: `${updatedUser.FirstName} ${updatedUser.LastName}`,
-        email: updatedUser.Email,
-        plainPassword: updatedUser.plainPassword || user.plainPassword,
-      } : user
-    );
-    setUsers(updatedUsers);
-    setFilteredUsers(updatedUsers);
+  const handleEditSuccess = (updated) => {
+    setUsers(p => p.map(u => u.id === updated._id ? {
+      ...u,
+      name: `${updated.FirstName} ${updated.LastName}`,
+      email: updated.Email,
+      plainPassword: updated.plainPassword || u.plainPassword,
+    } : u));
   };
 
-  // Mobile card view
-  const renderMobileView = () => (
-    <div className="grid grid-cols-1 gap-4">
-      {filteredUsers.map((user) => (
-        <div
-          key={user.id}
-          className="bg-white p-3 rounded-lg shadow-sm border border-gray-100"
-        >
-          <div className="flex justify-between items-start">
-            <h4 className="font-medium">{user.name}</h4>
-            <span
-              className={cn(
-                "text-xs py-1 px-2 rounded",
-                user.status === "user"
-                  ? "bg-success-50 text-success-700"
-                  : "bg-gray-100 text-gray-700"
-              )}
-            >
-              {user.status}
-            </span>
-          </div>
-          <p className="text-sm text-gray-500 mt-1">{user.email}</p>
+  // ── Filtering & Pagination ─────────────────────────────────
+  const filtered = users.filter(u => {
+    const q = searchQuery.toLowerCase();
+    return !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
+  });
 
-          <div className="grid grid-cols-2 gap-2 mt-3 text-xs">
-            <div>
-              <p className="text-gray-500">Joined</p>
-              <p className="font-medium">{formatDate(user.createdAt)}</p>
-            </div>
-            <div>
-              <p className="text-gray-500">Last Update</p>
-              <p className="font-medium">
-                {user.updatedAt ? formatDate(user.updatedAt) : "—"}
-              </p>
-            </div>
-          </div>
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const page = Math.min(currentPage, totalPages);
+  const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-          <div className="flex gap-2 mt-4">
-            <button
-              onClick={() => handleEdit(user.id)}
-              className="px-3 py-1.5 bg-red-500 text-white rounded-md text-xs font-medium"
-            >
-              Edit
-            </button>
-            <button
-              onClick={() => handleDelete(user.id)}
-              className="px-3 py-1.5 bg-red-500 text-white rounded-md text-xs font-medium"
-            >
-              Delete
-            </button>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+  const getInitials = (name) => name ? name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) : '?';
 
+  // ── Render ─────────────────────────────────────────────────
   return (
     <div>
-
-
-      {/* Search */}
-      <div className="mb-6">
-        <div className="relative">
+      {/* Search + count */}
+      <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
+        <div className="cr-search" style={{ flex: "1", maxWidth: "360px" }}>
+          <svg className="cr-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+          </svg>
           <input
             type="text"
-            placeholder="Search by username or email"
+            className="cr-input"
+            style={{ paddingLeft: "32px" }}
+            placeholder="Search by name or email…"
             value={searchQuery}
-            onChange={handleSearch}
-            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+            onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
           />
-          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-            <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-          </div>
         </div>
+        <span className="cr-badge cr-badge-gray">{filtered.length} user{filtered.length !== 1 ? 's' : ''}</span>
       </div>
 
-      {/* Mobile view */}
+      {/* Table */}
       {isLoading ? (
-        <div className="space-y-4">
+        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="flex items-center space-x-4 p-4 border border-gray-100 rounded-lg">
-              <Skeleton className="h-10 w-10 rounded-full" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-4 w-1/3" />
-                <Skeleton className="h-4 w-1/2" />
-              </div>
-              <Skeleton className="h-8 w-20 rounded" />
-            </div>
+            <div key={i} style={{ height: "48px", background: "linear-gradient(90deg,#f3f4f6 25%,#e5e7eb 50%,#f3f4f6 75%)", backgroundSize: "200% 100%", animation: "cr-shimmer 1.4s infinite", borderRadius: "4px" }} />
           ))}
         </div>
-      ) : isMobile ? (
-        renderMobileView()
+      ) : paged.length === 0 ? (
+        <div style={{ padding: "48px", textAlign: "center", color: "#9ca3af" }}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="32" height="32" style={{ color: "#e5e7eb", margin: "0 auto 10px", display: "block" }}>
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+          </svg>
+          <div style={{ fontSize: "13px", fontWeight: 600 }}>{searchQuery ? "No users match your search" : "No users found"}</div>
+        </div>
       ) : (
-        /* Desktop view - SyncFusion Grid */
-        <div className="rounded-lg overflow-hidden border border-gray-200">
-          <GridComponent
-            dataSource={filteredUsers}
-            gridLines="None"
-            allowPaging={true}
-            pageSettings={{ pageSize, currentPage }}
-            actionComplete={handlePageChange}
-          >
-            <ColumnsDirective>
-              <ColumnDirective
-                field="name"
-                headerText="Name"
-                width="180"
-                textAlign="Left"
-                template={(data) => {
-                  const initials = data.name
-                    ? data.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
-                    : '?';
-                  let avatarUrl = null;
-                  if (data.isGoogleUser && data.profilePic && data.profilePic.includes('googleusercontent')) {
-                    avatarUrl = data.profilePic;
-                  } else if (data.profilePic) {
-                    avatarUrl = data.profilePic;
-                  }
-                  return (
-                    <div className="flex items-center gap-2">
-                      {avatarUrl ? (
-                        <img
-                          src={avatarUrl}
-                          alt={data.name}
-                          className="w-8 h-8 rounded-full object-cover border border-gray-200"
-                          referrerPolicy="no-referrer"
-                          crossOrigin="anonymous"
-                          onError={e => { e.target.onerror = null; e.target.src = '/icons/user.svg'; }}
-                        />
-                      ) : (
-                        <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-gray-500 text-xs font-bold border border-gray-200">
+        <>
+          <table className="cr-table">
+            <thead>
+              <tr>
+                <th style={{ width: "40px" }}>#</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th style={{ width: "90px" }}>Role</th>
+                <th style={{ width: "130px" }}>Joined</th>
+                <th style={{ width: "150px" }}>Temp Password</th>
+                <th style={{ width: "80px" }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {paged.map((user, idx) => {
+                const initials = getInitials(user.name);
+                const badgeCls = ROLE_BADGE[user.status?.toLowerCase()] || 'cr-badge-gray';
+                const rowNum = (page - 1) * PAGE_SIZE + idx + 1;
+                return (
+                  <tr key={user.id}>
+                    <td style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: "11px", color: "#9ca3af" }}>{rowNum}</td>
+                    <td>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        {user.profilePic ? (
+                          <img
+                            src={user.profilePic}
+                            alt={user.name}
+                            referrerPolicy="no-referrer"
+                            crossOrigin="anonymous"
+                            onError={e => { e.target.onerror = null; e.target.style.display = 'none'; e.target.nextSibling.style.display = 'flex'; }}
+                            style={{ width: "28px", height: "28px", borderRadius: "3px", objectFit: "cover", flexShrink: 0 }}
+                          />
+                        ) : null}
+                        <div style={{ width: "28px", height: "28px", borderRadius: "3px", background: "#2563eb", display: user.profilePic ? "none" : "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 700, fontSize: "10px", flexShrink: 0 }}>
                           {initials}
                         </div>
-                      )}
-                      <span>{data.name}</span>
-                    </div>
-                  );
-                }}
-              />
-              <ColumnDirective
-                field="email"
-                headerText="Email"
-                width="200"
-                textAlign="Left"
-              />
-              <ColumnDirective
-                field="createdAt"
-                headerText="Joined"
-                width="120"
-                textAlign="Left"
-                template={(data) => formatDate(data.createdAt)}
-              />
-              <ColumnDirective
-                field="status"
-                headerText="Type"
-                width="100"
-                textAlign="Left"
-                template={(data) => (
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium",
-                      data.status === "user"
-                        ? "bg-success-50 text-success-700"
-                        : "bg-gray-100 text-gray-700"
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "w-1.5 h-1.5 rounded-full",
-                        data.status === "user"
-                          ? "bg-success-500"
-                          : "bg-gray-500"
-                      )}
-                    ></span>
-                    {data.status}
-                  </span>
-                )}
-              />
-              <ColumnDirective
-                field="plainPassword"
-                headerText="Password"
-                width="150"
-                textAlign="Left"
-                template={(data) => (
-                  <span className="font-mono text-xs text-gray-500">
-                    {data.plainPassword || <span className="text-gray-400 italic">Hidden/Old</span>}
-                  </span>
-                )}
-              />
-              <ColumnDirective
-                field="actions"
-                headerText="Actions"
-                width="150"
-                textAlign="Left"
-                template={(data) => (
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => handleEdit(data.id)}
-                      className="p-2 bg-red-50 hover:bg-red-100 rounded-full text-red-600 hover:text-red-800 transition"
-                      title="Edit User"
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(data.id)}
-                      className="p-2 bg-red-50 hover:bg-red-100 rounded-full text-red-600 hover:text-red-800 transition"
-                      title="Delete User"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                )}
-              />
-            </ColumnsDirective>
-            <Inject services={[Page]} />
-          </GridComponent>
-        </div>
-      )}
+                        <span style={{ fontSize: "12px", fontWeight: 600, color: "#111827" }}>{user.name}</span>
+                      </div>
+                    </td>
+                    <td style={{ fontSize: "12px", color: "#6b7280" }}>{user.email}</td>
+                    <td>
+                      <span className={`cr-badge ${badgeCls}`} style={{ textTransform: "capitalize" }}>
+                        {user.status || "user"}
+                      </span>
+                    </td>
+                    <td style={{ fontSize: "11px", fontFamily: "'JetBrains Mono', monospace", color: "#9ca3af", whiteSpace: "nowrap" }}>
+                      {user.createdAt ? new Date(user.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                    </td>
+                    <td style={{ fontSize: "11px", fontFamily: "'JetBrains Mono', monospace", color: "#374151" }}>
+                      {user.plainPassword || <span style={{ color: "#d1d5db" }}>—</span>}
+                    </td>
+                    <td>
+                      <div style={{ display: "flex", gap: "4px" }}>
+                        <button
+                          onClick={() => handleEdit(user.id)}
+                          className="cr-btn cr-btn-ghost"
+                          style={{ padding: "4px 6px" }}
+                          title="Edit User"
+                          onMouseEnter={e => e.currentTarget.style.color = "#2563eb"}
+                          onMouseLeave={e => e.currentTarget.style.color = "#9ca3af"}
+                        >
+                          <Pencil size={13} />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(user.id)}
+                          className="cr-btn cr-btn-ghost"
+                          style={{ padding: "4px 6px" }}
+                          title="Delete User"
+                          onMouseEnter={e => e.currentTarget.style.color = "#dc2626"}
+                          onMouseLeave={e => e.currentTarget.style.color = "#9ca3af"}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
 
-      <div className="mt-4 text-sm text-gray-500">
-        {filteredUsers.length} user{filteredUsers.length !== 1 ? 's' : ''} found
-      </div>
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", borderTop: "1px solid #f3f4f6", background: "#fafafa" }}>
+              <span style={{ fontSize: "11px", fontFamily: "'JetBrains Mono', monospace", color: "#9ca3af" }}>
+                Page {page} of {totalPages} — {filtered.length} users
+              </span>
+              <div style={{ display: "flex", gap: "4px" }}>
+                <button
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  disabled={page === 1}
+                  className="cr-btn cr-btn-secondary"
+                  style={{ padding: "4px 10px", fontSize: "11px" }}
+                >← Prev</button>
+                {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => {
+                  const pg = totalPages <= 7 ? i + 1 : (page <= 4 ? i + 1 : (page >= totalPages - 3 ? totalPages - 6 + i : page - 3 + i));
+                  if (pg < 1 || pg > totalPages) return null;
+                  return (
+                    <button key={pg} onClick={() => setCurrentPage(pg)}
+                      className="cr-btn"
+                      style={{ padding: "4px 10px", fontSize: "11px", background: pg === page ? "#2563eb" : "white", color: pg === page ? "white" : "#374151", borderColor: pg === page ? "#2563eb" : "#d1d5db" }}>
+                      {pg}
+                    </button>
+                  );
+                })}
+                <button
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  disabled={page === totalPages}
+                  className="cr-btn cr-btn-secondary"
+                  style={{ padding: "4px 10px", fontSize: "11px" }}
+                >Next →</button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
 
       <EditUserModal
         isOpen={showEditModal}
@@ -479,4 +292,4 @@ export default function ManageUsersTable({ apiUrl = import.meta.env.VITE_ADMIN_A
       />
     </div>
   );
-} 
+}

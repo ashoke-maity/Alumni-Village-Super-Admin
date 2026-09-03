@@ -1,81 +1,39 @@
 import React, { useEffect, useState, useRef } from "react";
 import { Link, useNavigate, NavLink, useLocation } from "react-router-dom";
-import { SidebarComponent } from "@syncfusion/ej2-react-navigations";
+
 import axios from "../../apis/axios";
+
+// Minimal SVG icons
+const Ico = {
+  dashboard: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="15" height="15"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>,
+  users: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="15" height="15"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
+  shield: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="15" height="15"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
+  devTeam: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="15" height="15"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>,
+  megaphone: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="15" height="15"><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg>,
+  adminNote: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="15" height="15"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="16" y1="13" x2="8" y2="13"/></svg>,
+  briefcase: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="15" height="15"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>,
+  calendar: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="15" height="15"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>,
+  story: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="15" height="15"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 3"/></svg>,
+  heart: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="15" height="15"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>,
+  settings: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="14" height="14"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>,
+  logout: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="14" height="14"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16,17 21,12 16,7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>,
+  chevron: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="12" height="12"><polyline points="6,9 12,15 18,9"/></svg>,
+  controlRoom: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="15" height="15"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><circle cx="7" cy="8" r="1"/><circle cx="12" cy="8" r="1"/><circle cx="17" cy="8" r="1"/><path d="M7 11h2M12 11h2M17 11h2"/></svg>,
+};
 
 function Sidebar() {
   const navigate = useNavigate();
   const location = useLocation();
   const developerRoute = import.meta.env.VITE_DEVELOPER_ROUTE;
 
-  const sidebarItems = [
-    {
-      id: 1,
-      icon: "/icons/home.svg",
-      label: "Dashboard",
-      href: `${developerRoute}/developer/dashboard`,
-      exact: true,
-    },
-    {
-      id: 2,
-      icon: "/icons/users.svg",
-      label: "Manage Users",
-      href: `${developerRoute}/developer/dashboard/users`,
-    },
-    {
-      id: 3,
-      icon: "/icons/users.svg",
-      label: "Manage Admins",
-      href: `${developerRoute}/developer/dashboard/admins`,
-    },
-    {
-      id: 4,
-      icon: "/icons/users.svg",
-      label: "Show developers",
-      href: `${developerRoute}/developer/dashboard/developers`,
-    },
-    {
-      id: 4.1,
-      icon: "/icons/megaphone.svg",
-      label: "Post a Notice",
-      href: `${developerRoute}/developer/dashboard/announcements`,
-    },
-    {
-      id: 4.5,
-      icon: "/icons/megaphone.svg",
-      label: "Notice for admins",
-      href: `${developerRoute}/developer/dashboard/admin-announcements`,
-    },
-    {
-      id: 5,
-      icon: "/icons/briefcase.png",
-      label: "Post a career opportunity",
-      href: `${developerRoute}/developer/dashboard/jobs`,
-    },
-    {
-      id: 6,
-      icon: "/icons/calendar.svg",
-      label: "Post a campus calender",
-      href: `${developerRoute}/developer/dashboard/events`,
-    },
-    {
-      id: 7,
-      icon: "/icons/story.png",
-      label: "post a spotlight",
-      href: `${developerRoute}/developer/dashboard/stories`,
-    },
-    {
-      id: 8,
-      icon: "/icons/heart.png",
-      label: "Ask for donation",
-      href: `${developerRoute}/developer/dashboard/donations`,
-      isDisabled: true, // remove it when the work is done
-    },
+  const navItems = [
+    { id: 0, icon: Ico.controlRoom, label: "Control Room", href: `${developerRoute}/developer/dashboard/control-room`, highlight: true },
+    { id: 1, icon: Ico.dashboard,   label: "Dashboard",    href: `${developerRoute}/developer/dashboard`, exact: true },
   ];
 
   const [adminName, setAdminName] = useState("Developer");
-  const [adminEmail, setAdminEmail] = useState("");
   const [adminLastName, setAdminLastName] = useState("");
+  const [adminEmail, setAdminEmail] = useState("");
   const [profilePicUrl, setProfilePicUrl] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
   const dropdownRef = useRef(null);
@@ -84,53 +42,35 @@ function Sidebar() {
     const fetchAdminData = async () => {
       try {
         const token = localStorage.getItem("developerAuthToken");
-        // Reusing admin dashboard endpoint to get user info if they are stored in same table
         const res = await axios.get(
           `${import.meta.env.VITE_DEVELOPER_API_URL}/developer/dashboard`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
+          { headers: { Authorization: `Bearer ${token}` } }
         );
-
         if (res.status === 200) {
           const admin = res.data.admin;
-
           setAdminName(admin.FirstName);
           setAdminLastName(admin.LastName);
           setAdminEmail(admin.Email);
-
           setProfilePicUrl(admin.ProfileImage || "");
         }
       } catch (error) {
         console.error("Error fetching developer data:", error);
       }
     };
-
     fetchAdminData();
   }, []);
 
-  // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        const navItem = event.target.closest(".nav-item");
-        if (!navItem) {
-          setShowDropdown(false);
-        }
+        const navItem = event.target.closest(".cr-nav-item");
+        if (!navItem) setShowDropdown(false);
       }
     };
-
     if (showDropdown) {
-      setTimeout(() => {
-        document.addEventListener("mousedown", handleClickOutside);
-      }, 100);
+      setTimeout(() => document.addEventListener("mousedown", handleClickOutside), 100);
     }
-
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [showDropdown]);
 
   const handleLogout = () => {
@@ -138,202 +78,166 @@ function Sidebar() {
     navigate(`${developerRoute}/developer/login`);
   };
 
-  const toggleDropdown = () => {
-    setShowDropdown(!showDropdown);
-  };
+  const initials = `${adminName.charAt(0)}${adminLastName.charAt(0)}`.toUpperCase();
 
   return (
-    <aside className="bg-white w-[270px] flex-shrink-0 hidden lg:block shadow-sm border-r border-gray-100 sticky top-0 h-screen z-40">
-      <SidebarComponent width={270} enableGestures={false}>
-        <section className="nav-items bg-white flex flex-col h-full">
-          <div className="py-5 px-4 border-b border-gray-100">
-            <Link to="/home" className="flex items-center gap-2">
-              <img
-                src="/images/Techno_logo.png"
-                alt="logo"
-                className="h-10 w-auto object-contain"
-              />
-              <h1 className="text-lg font-bold">
-                TIG Alumni Village
-                <span className="text-blue-500"> Super Admin Portal</span>
-              </h1>
+    <aside className="cr-sidebar hidden lg:flex flex-col">
+      <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+
+          {/* Brand */}
+          <div style={{ padding: "0 12px", height: "48px", display: "flex", alignItems: "center", borderBottom: "1px solid #252930", flexShrink: 0 }}>
+            <Link to="/home" style={{ display: "flex", alignItems: "center", gap: "10px", textDecoration: "none" }}>
+              <div style={{ width: "28px", height: "28px", background: "#2563eb", borderRadius: "4px", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" width="15" height="15">
+                  <circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
+                </svg>
+              </div>
+              <div>
+                <div style={{ fontSize: "13px", fontWeight: 700, color: "#e2e8f0", lineHeight: 1.2 }}>AlumniConnect</div>
+                <div style={{ fontSize: "10px", color: "#4b5563", fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase" }}>Control Center</div>
+              </div>
             </Link>
           </div>
 
-          <nav className="mt-4 flex flex-col gap-2 px-2">
-            {sidebarItems.map(
-              ({ id, icon, label, href, isDisabled, exact }) => {
-                if (isDisabled) {
-                  return (
-                    <div
-                      key={id}
-                      onClick={() => alert("This section is under development")}
-                      className="nav-item group flex items-center gap-2 px-4 py-3 rounded-md transition cursor-pointer text-gray-400 hover:bg-gray-100"
-                    >
-                      <img
-                        src={icon}
-                        alt={label}
-                        className="size-5 opacity-50"
-                      />
-                      <span className="text-sm">{label}</span>
-                    </div>
-                  );
-                }
+          <nav style={{ flex: 1, overflowY: "auto", padding: "8px 8px" }}>
+            <div className="cr-nav-section">Control</div>
+            {navItems.map(({ id, icon, label, href, exact, disabled, highlight }) => {
+              if (id === 1) return (
+                <React.Fragment key="platform-section">
+                  <div className="cr-nav-section" style={{ marginTop: "8px" }}>Platform</div>
+                  <NavLink
+                    to={href}
+                    end={exact || href === `${developerRoute}/developer/dashboard`}
+                    className={({ isActive }) => `cr-nav-item${isActive ? " active" : ""}`}
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <span style={{ flexShrink: 0, display: "flex", color: isActive ? "white" : "#6b7280" }}>{icon}</span>
+                        <span>{label}</span>
+                      </>
+                    )}
+                  </NavLink>
+                </React.Fragment>
+              );
 
+              if (disabled) {
+                return (
+                  <div
+                    key={id}
+                    onClick={() => alert("This section is under development")}
+                    className="cr-nav-item"
+                    style={{ opacity: 0.4, cursor: "default" }}
+                    title="Under development"
+                  >
+                    <span style={{ flexShrink: 0, display: "flex" }}>{icon}</span>
+                    <span style={{ flex: 1 }}>{label}</span>
+                    <span style={{ fontSize: "9px", background: "#374151", color: "#6b7280", padding: "1px 5px", borderRadius: "2px", fontWeight: 700 }}>SOON</span>
+                  </div>
+                );
+              }
+
+              if (highlight) {
                 return (
                   <NavLink
                     key={id}
                     to={href}
-                    end={
-                      exact || href === `${developerRoute}/developer/dashboard`
-                    }
-                    className={({ isActive }) => {
-                      const isEventsActive =
-                        label === "Post a campus calender" &&
-                        location.pathname.includes("/addEvents");
-                      const isJobsActive =
-                        label === "Post a career opportunity" &&
-                        location.pathname.includes("/addJobs");
-                      const isStoriesActive =
-                        label === "post a spotlight" &&
-                        location.pathname.includes("/addStories");
-                      const active =
-                        isActive ||
-                        isEventsActive ||
-                        isJobsActive ||
-                        isStoriesActive;
-
-                      return `nav-item group flex items-center gap-2 px-4 py-3 rounded-md transition ${
-                        active
-                          ? "bg-blue-500 text-white"
-                          : "text-gray-700 hover:bg-gray-100"
-                      }`;
+                    className={({ isActive }) => `cr-nav-item${isActive ? " active" : ""}`}
+                    style={({ isActive }) => isActive ? {} : {
+                      background: "rgba(220,38,38,0.08)",
+                      border: "1px solid rgba(220,38,38,0.15)",
+                      color: "#f87171",
+                      marginBottom: "2px",
                     }}
                   >
-                    {({ isActive }) => {
-                      const isEventsActive =
-                        label === "Post a campus calender" &&
-                        location.pathname.includes("/addEvents");
-                      const isJobsActive =
-                        label === "Post a career opportunity" &&
-                        location.pathname.includes("/addJobs");
-                      const isStoriesActive =
-                        label === "post a spotlight" &&
-                        location.pathname.includes("/addStories");
-                      const active =
-                        isActive ||
-                        isEventsActive ||
-                        isJobsActive ||
-                        isStoriesActive;
-
-                      return (
-                        <>
-                          <img
-                            src={icon}
-                            alt={label}
-                            className={`size-5 transition-all ${
-                              active
-                                ? "brightness-0 invert"
-                                : "group-hover:brightness-0 group-hover:invert"
-                            }`}
-                          />
-                          <span
-                            className={`${active ? "text-white" : ""} text-sm`}
-                          >
-                            {label}
-                          </span>
-                        </>
-                      );
-                    }}
+                    {({ isActive }) => (
+                      <>
+                        <span style={{ flexShrink: 0, display: "flex", color: isActive ? "white" : "#f87171" }}>{icon}</span>
+                        <span style={{ flex: 1 }}>{label}</span>
+                        {!isActive && <span style={{ fontSize: "9px", background: "rgba(220,38,38,0.2)", color: "#f87171", padding: "1px 5px", borderRadius: "2px", fontWeight: 700 }}>LIVE</span>}
+                      </>
+                    )}
                   </NavLink>
                 );
               }
-            )}
+
+              return (
+                <NavLink
+                  key={id}
+                  to={href}
+                  end={exact || href === `${developerRoute}/developer/dashboard`}
+                  className={({ isActive }) => {
+                    const isEventsActive = label === "Events" && location.pathname.includes("/addEvents");
+                    const isJobsActive = label === "Job Postings" && location.pathname.includes("/addJobs");
+                    const isStoriesActive = label === "Stories" && location.pathname.includes("/addStories");
+                    const active = isActive || isEventsActive || isJobsActive || isStoriesActive;
+                    return `cr-nav-item${active ? " active" : ""}`;
+                  }}
+                >
+                  {({ isActive }) => {
+                    const active = isActive ||
+                      (label === "Events" && location.pathname.includes("/addEvents")) ||
+                      (label === "Job Postings" && location.pathname.includes("/addJobs")) ||
+                      (label === "Stories" && location.pathname.includes("/addStories"));
+                    return (
+                      <>
+                        <span style={{ flexShrink: 0, display: "flex", color: active ? "white" : "#6b7280" }}>{icon}</span>
+                        <span>{label}</span>
+                      </>
+                    );
+                  }}
+                </NavLink>
+              );
+            })}
           </nav>
 
-          <footer
-            className="mt-auto border-t border-gray-100 relative"
-            ref={dropdownRef}
-          >
-            <div className="px-4 py-4 flex items-center gap-3">
-              <button
-                onClick={toggleDropdown}
-                className="flex items-center gap-3 flex-1 min-w-0 hover:bg-gray-50 rounded-md p-1 -m-1 transition-colors"
-                aria-label="Profile menu"
-              >
-                {profilePicUrl ? (
-                  <img
-                    src={profilePicUrl}
-                    alt="Developer Profile"
-                    className="w-10 h-10 rounded-full object-cover flex-shrink-0"
-                  />
-                ) : (
-                  <div className="bg-blue-500 text-white rounded-full w-10 h-10 flex items-center justify-center font-semibold flex-shrink-0">
-                    {adminName.charAt(0)}
-                    {adminLastName.charAt(0)}
-                  </div>
-                )}
-                <article className="flex-1 min-w-0 text-left">
-                  <h2 className="text-sm font-medium truncate">
-                    {adminName} {adminLastName}
-                  </h2>
-                  <p className="text-xs text-gray-500 truncate">{adminEmail}</p>
-                </article>
-                <svg
-                  className={`w-4 h-4 text-gray-500 transition-transform flex-shrink-0 ${
-                    showDropdown ? "rotate-180" : ""
-                  }`}
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M19 9l-7 7-7-7"
-                  />
-                </svg>
-              </button>
-            </div>
+          {/* Profile Footer */}
+          <footer style={{ borderTop: "1px solid #252930", padding: "8px", position: "relative", flexShrink: 0 }} ref={dropdownRef}>
+            <button
+              onClick={() => setShowDropdown(!showDropdown)}
+              style={{ width: "100%", display: "flex", alignItems: "center", gap: "8px", padding: "8px", borderRadius: "4px", background: "none", border: "none", cursor: "pointer", transition: "background 0.12s", textAlign: "left" }}
+              onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"}
+              onMouseLeave={e => e.currentTarget.style.background = "none"}
+            >
+              {profilePicUrl ? (
+                <img src={profilePicUrl} alt="Profile" style={{ width: "32px", height: "32px", borderRadius: "3px", objectFit: "cover", flexShrink: 0 }} />
+              ) : (
+                <div style={{ width: "32px", height: "32px", borderRadius: "3px", background: "#2563eb", display: "flex", alignItems: "center", justifyContent: "center", color: "white", fontWeight: 700, fontSize: "12px", flexShrink: 0 }}>
+                  {initials}
+                </div>
+              )}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: "12px", fontWeight: 600, color: "#e2e8f0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{adminName} {adminLastName}</div>
+                <div style={{ fontSize: "10px", color: "#4b5563", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Super Admin</div>
+              </div>
+              <span style={{ color: "#4b5563", transition: "transform 0.2s", transform: showDropdown ? "rotate(180deg)" : "none", display: "flex" }}>{Ico.chevron}</span>
+            </button>
 
-            {/* Drop-up Menu */}
             {showDropdown && (
-              <div className="absolute bottom-full left-0 right-0 mb-2 mx-2 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-50">
+              <div style={{ position: "absolute", bottom: "calc(100% + 4px)", left: "8px", right: "8px", background: "#252930", border: "1px solid #374151", borderRadius: "4px", boxShadow: "0 8px 24px rgba(0,0,0,0.4)", overflow: "hidden", zIndex: 50 }}>
                 <NavLink
                   to={`${developerRoute}/developer/dashboard/settings`}
                   onClick={() => setShowDropdown(false)}
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 px-4 py-2.5 text-sm transition-colors ${
-                      isActive
-                        ? "bg-blue-50 text-blue-700"
-                        : "text-gray-700 hover:bg-gray-50"
-                    }`
-                  }
+                  style={{ display: "flex", alignItems: "center", gap: "8px", padding: "9px 12px", fontSize: "12px", color: "#9ca3af", textDecoration: "none", transition: "all 0.1s" }}
+                  onMouseEnter={e => { e.currentTarget.style.background = "rgba(255,255,255,0.06)"; e.currentTarget.style.color = "#e2e8f0"; }}
+                  onMouseLeave={e => { e.currentTarget.style.background = "none"; e.currentTarget.style.color = "#9ca3af"; }}
                 >
-                  <img
-                    src="/icons/icons8-settings-50.png"
-                    alt="Settings"
-                    className="w-5 h-5"
-                  />
-                  <span>Settings</span>
+                  {Ico.settings}
+                  <span>Account Settings</span>
                 </NavLink>
+                <div style={{ borderTop: "1px solid #374151" }} />
                 <button
                   onClick={handleLogout}
-                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                  style={{ width: "100%", display: "flex", alignItems: "center", gap: "8px", padding: "9px 12px", fontSize: "12px", color: "#f87171", background: "none", border: "none", cursor: "pointer", textAlign: "left", fontFamily: "inherit", transition: "all 0.1s" }}
+                  onMouseEnter={e => e.currentTarget.style.background = "rgba(239,68,68,0.1)"}
+                  onMouseLeave={e => e.currentTarget.style.background = "none"}
                 >
-                  <img
-                    src="/icons/logout.svg"
-                    alt="logout"
-                    className="w-5 h-5"
-                  />
-                  <span>Logout</span>
+                  {Ico.logout}
+                  <span>Sign Out</span>
                 </button>
               </div>
             )}
           </footer>
-        </section>
-      </SidebarComponent>
+      </div>
     </aside>
   );
 }

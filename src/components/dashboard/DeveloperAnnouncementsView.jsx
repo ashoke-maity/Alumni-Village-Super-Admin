@@ -3,170 +3,101 @@ import axios from "../../apis/axios";
 import { Link } from 'react-router-dom';
 import socket from "../../socket/socket";
 
+const TYPE_MAP = {
+  urgent:  { cls: 'cr-badge-red',    label: 'URGENT' },
+  warning: { cls: 'cr-badge-amber',  label: 'WARNING' },
+  info:    { cls: 'cr-badge-blue',   label: 'INFO' },
+  general: { cls: 'cr-badge-gray',   label: 'GENERAL' },
+};
+
 const DeveloperAnnouncementsView = () => {
   const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const developerRoute = import.meta.env.VITE_DEVELOPER_ROUTE;
 
   useEffect(() => { fetchAnnouncements(); }, []);
 
-  // WebSocket listeners for real-time announcements
   useEffect(() => {
-    const handleNewAnnouncement = (ann) => {
-      setAnnouncements((prev) => {
-        const exists = prev.some((a) => a._id === ann._id);
-        if (exists) return prev;
-        return [ann, ...prev].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 5);
-      });
-    };
-    const handleAnnouncementEdited = (editedAnn) => {
-      setAnnouncements((prev) =>
-        prev.map((a) => (a._id === editedAnn._id ? editedAnn : a))
-          .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 5)
-      );
-    };
-    const handleAnnouncementDeleted = (id) => {
-      setAnnouncements((prev) => prev.filter((a) => a._id !== id).slice(0, 5));
-    };
-
-    socket.on("newAnnouncement", handleNewAnnouncement);
-    socket.on("announcementEdited", handleAnnouncementEdited);
-    socket.on("announcementDeleted", handleAnnouncementDeleted);
-    return () => {
-      socket.off("newAnnouncement", handleNewAnnouncement);
-      socket.off("announcementEdited", handleAnnouncementEdited);
-      socket.off("announcementDeleted", handleAnnouncementDeleted);
-    };
+    const handleNew = (ann) => setAnnouncements(prev => { if (prev.some(a => a._id === ann._id)) return prev; return [ann, ...prev].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 6); });
+    const handleEdited = (ann) => setAnnouncements(prev => prev.map(a => a._id === ann._id ? ann : a));
+    const handleDeleted = (id) => setAnnouncements(prev => prev.filter(a => a._id !== id));
+    socket.on("newAnnouncement", handleNew); socket.on("announcementEdited", handleEdited); socket.on("announcementDeleted", handleDeleted);
+    return () => { socket.off("newAnnouncement", handleNew); socket.off("announcementEdited", handleEdited); socket.off("announcementDeleted", handleDeleted); };
   }, []);
 
   const fetchAnnouncements = async () => {
     try {
       setLoading(true);
       const token = localStorage.getItem("developerAuthToken");
-      const res = await axios.get(
-        `${import.meta.env.VITE_DEVELOPER_API_URL}/developer/get-announcements`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      if (res.data && res.data.announcements) {
-        setAnnouncements(res.data.announcements
-          .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-          .slice(0, 5));
-      } else {
-        setAnnouncements([]);
-      }
-    } catch {
-      setError("No announcements yet");
-    } finally {
-      setLoading(false);
-    }
+      const res = await axios.get(`${import.meta.env.VITE_DEVELOPER_API_URL}/developer/get-announcements`, { headers: { Authorization: `Bearer ${token}` } });
+      setAnnouncements((res.data?.announcements || []).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 6));
+    } catch { setAnnouncements([]); }
+    finally { setLoading(false); }
   };
 
-  const formatTimeAgo = (dateString) => {
-    const diffMs = new Date() - new Date(dateString);
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-    if (diffMins < 1) return 'Just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (diffDays < 7) return `${diffDays}d ago`;
-    return new Date(dateString).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  };
-
-  const getColor = (idx) => {
-    const colors = [
-      { dot: '#dc2626', bg: '#fff1f2', border: '#fecdd3', badge: '#fee2e2', badgeText: '#dc2626' },
-      { dot: '#7c3aed', bg: '#faf5ff', border: '#ddd6fe', badge: '#ede9fe', badgeText: '#7c3aed' },
-      { dot: '#0891b2', bg: '#ecfeff', border: '#a5f3fc', badge: '#cffafe', badgeText: '#0e7490' },
-      { dot: '#d97706', bg: '#fffbeb', border: '#fde68a', badge: '#fef3c7', badgeText: '#d97706' },
-      { dot: '#059669', bg: '#f0fdf4', border: '#bbf7d0', badge: '#dcfce7', badgeText: '#059669' },
-    ];
-    return colors[idx % colors.length];
+  const formatAgo = (d) => {
+    const ms = new Date() - new Date(d), m = Math.floor(ms / 60000), h = Math.floor(ms / 3600000), days = Math.floor(ms / 86400000);
+    if (m < 1) return 'Just now'; if (m < 60) return `${m}m ago`; if (h < 24) return `${h}h ago`; if (days < 7) return `${days}d ago`;
+    return new Date(d).toLocaleDateString('en-GB', { month: 'short', day: 'numeric' });
   };
 
   return (
-    <div style={{ background: '#fff', borderRadius: '16px', boxShadow: '0 4px 24px rgba(0,0,0,0.07)', border: '1px solid rgba(0,0,0,0.06)', overflow: 'hidden' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 24px 16px', borderBottom: '1px solid #f1f5f9' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'linear-gradient(135deg, #dc2626 0%, #f87171 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-            </svg>
-          </div>
-          <div>
-            <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#0f172a' }}>Announcements</h2>
-            <p style={{ margin: 0, fontSize: '12px', color: '#94a3b8' }}>Latest updates from your team</p>
-          </div>
+    <div className="cr-panel">
+      <div className="cr-panel-header">
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth="2" width="14" height="14"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span className="cr-panel-title">Recent Announcements</span>
         </div>
-        <Link
-          to={`${developerRoute}/developer/dashboard/announcements`}
-          style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#dc2626', fontSize: '13px', fontWeight: 600, textDecoration: 'none', padding: '6px 12px', borderRadius: '8px', background: '#fff1f2', border: '1px solid #fecdd3' }}
-        >
-          Manage
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-        </Link>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          {!loading && <span className="cr-badge cr-badge-red">{announcements.length} active</span>}
+          <Link to={`${developerRoute}/developer/dashboard/announcements`} style={{ fontSize: "11px", fontWeight: 600, color: "#2563eb", textDecoration: "none" }}>Manage →</Link>
+        </div>
       </div>
 
-      <div style={{ padding: '8px 0' }}>
-        {loading ? (
-          <div style={{ padding: '16px 24px' }}>
-            {[...Array(3)].map((_, i) => (
-              <div key={i} style={{ display: 'flex', gap: '12px', marginBottom: '20px' }}>
-                <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#e2e8f0', marginTop: '5px' }} />
-                <div style={{ flex: 1 }}>
-                  <div style={{ height: '13px', background: '#f1f5f9', borderRadius: '6px', width: '60%', marginBottom: '8px' }} />
-                  <div style={{ height: '11px', background: '#f1f5f9', borderRadius: '6px', width: '90%' }} />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : error || announcements.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '40px 24px' }}>
-            <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: '#f8fafc', border: '2px dashed #e2e8f0', margin: '0 auto 12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2">
-                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-              </svg>
-            </div>
-            <p style={{ margin: '0 0 8px', color: '#64748b', fontSize: '14px', fontWeight: 500 }}>No announcements yet</p>
-            <Link to={`${developerRoute}/developer/dashboard/announcements`} style={{ color: '#dc2626', fontSize: '13px', textDecoration: 'none', fontWeight: 600 }}>
-              Post your first announcement →
-            </Link>
-          </div>
-        ) : (
-          <div style={{ padding: '8px 24px' }}>
-            <div style={{ position: 'relative' }}>
-              <div style={{ position: 'absolute', left: '4px', top: '16px', bottom: '16px', width: '2px', background: 'linear-gradient(to bottom, #e2e8f0, transparent)' }} />
-              {announcements.map((ann, idx) => {
-                const color = getColor(idx);
+      {loading ? (
+        <div style={{ padding: "32px", textAlign: "center", color: "#9ca3af", fontSize: "13px" }}>Loading announcements...</div>
+      ) : announcements.length === 0 ? (
+        <div style={{ padding: "48px", textAlign: "center", color: "#9ca3af" }}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="28" height="28" style={{ color: "#e5e7eb", margin: "0 auto 8px", display: "block" }}><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/></svg>
+          <div style={{ fontSize: "12px", fontWeight: 600 }}>No announcements yet</div>
+          <Link to={`${developerRoute}/developer/dashboard/announcements`} style={{ fontSize: "11px", color: "#2563eb", textDecoration: "none", display: "block", marginTop: "6px" }}>Post first announcement →</Link>
+        </div>
+      ) : (
+        <>
+          <table className="cr-table">
+            <thead>
+              <tr>
+                <th style={{ width: "80px" }}>Type</th>
+                <th>Title</th>
+                <th>Preview</th>
+                <th style={{ width: "80px" }}>Target</th>
+                <th style={{ width: "90px" }}>Posted</th>
+              </tr>
+            </thead>
+            <tbody>
+              {announcements.map(ann => {
+                const t = TYPE_MAP[ann.type] || TYPE_MAP.general;
                 return (
-                  <div key={ann._id} style={{ display: 'flex', gap: '16px', alignItems: 'flex-start', padding: '12px 0', borderBottom: idx < announcements.length - 1 ? '1px solid #f8fafc' : 'none' }}>
-                    <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: color.dot, flexShrink: 0, marginTop: '6px', boxShadow: `0 0 0 3px ${color.bg}, 0 0 0 4px ${color.border}`, position: 'relative', zIndex: 1 }} />
-                    <div style={{ flex: 1, background: color.bg, borderRadius: '12px', border: `1px solid ${color.border}`, padding: '12px 14px', transition: 'transform 0.15s ease' }}
-                      onMouseEnter={e => e.currentTarget.style.transform = 'translateX(2px)'}
-                      onMouseLeave={e => e.currentTarget.style.transform = 'translateX(0)'}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
-                        <h3 style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>{ann.title}</h3>
-                        <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 500, whiteSpace: 'nowrap' }}>{formatTimeAgo(ann.createdAt)}</span>
-                      </div>
-                      <p style={{ margin: '6px 0 0', fontSize: '12px', color: '#475569', lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                        {ann.content}
-                      </p>
-                    </div>
-                  </div>
+                  <tr key={ann._id}>
+                    <td><span className={`cr-badge ${t.cls}`}>{t.label}</span></td>
+                    <td style={{ fontWeight: 600, color: "#111827", maxWidth: "160px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ann.title}</td>
+                    <td style={{ fontSize: "12px", color: "#6b7280", maxWidth: "240px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ann.content}</td>
+                    <td>
+                      <span className={`cr-badge ${ann.target === 'admin' ? 'cr-badge-purple' : 'cr-badge-gray'}`}>
+                        {ann.target === 'admin' ? 'ADMIN' : 'PUBLIC'}
+                      </span>
+                    </td>
+                    <td style={{ fontSize: "11px", fontFamily: "'JetBrains Mono', monospace", color: "#9ca3af", whiteSpace: "nowrap" }}>{formatAgo(ann.createdAt)}</td>
+                  </tr>
                 );
               })}
-            </div>
-            <div style={{ textAlign: 'center', paddingTop: '8px' }}>
-              <Link to={`${developerRoute}/developer/dashboard/announcements`} style={{ color: '#dc2626', fontSize: '13px', fontWeight: 600, textDecoration: 'none' }}>
-                View all announcements →
-              </Link>
-            </div>
+            </tbody>
+          </table>
+          <div style={{ padding: "8px 12px", borderTop: "1px solid #f3f4f6", textAlign: "right" }}>
+            <Link to={`${developerRoute}/developer/dashboard/announcements`} style={{ fontSize: "11px", fontWeight: 600, color: "#2563eb", textDecoration: "none" }}>View all announcements →</Link>
           </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 };
