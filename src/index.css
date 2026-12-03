@@ -1,31 +1,31 @@
 /* ═══════════════════════════════════════════════════════════
-   ALUMNI CONNECT SUPERADMIN — CONTROL ROOM THEME
-   Light enterprise design: clean, data-dense, professional
+   ALUMNI CONNECT SUPERADMIN — CLEAN SAAS THEME
+   Light crisp SaaS surface system with warm orange accents
    ═══════════════════════════════════════════════════════════ */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 @import "tailwindcss";
 
 @theme {
-  /* Control Room Color System */
-  --color-cr-bg: #f0f2f5;
+  /* Clean SaaS Color System */
+  --color-cr-bg: #f4f5f9;
   --color-cr-surface: #ffffff;
-  --color-cr-border: #dde1e7;
-  --color-cr-border-strong: #c1c7d0;
+  --color-cr-border: #eceef4;
+  --color-cr-border-strong: #dce1eb;
 
-  /* Sidebar */
-  --color-cr-sidebar: #1a1d23;
-  --color-cr-sidebar-item: rgba(255,255,255,0.06);
-  --color-cr-sidebar-active: #2563eb;
-  --color-cr-sidebar-text: #a0a8b5;
+  /* Light Sidebar */
+  --color-cr-sidebar: #ffffff;
+  --color-cr-sidebar-item: #f6f7fb;
+  --color-cr-sidebar-active: #ff7a29;
+  --color-cr-sidebar-text: #4b5563;
   --color-cr-sidebar-text-active: #ffffff;
 
   /* Status Colors */
-  --color-status-online: #16a34a;
-  --color-status-warn: #d97706;
-  --color-status-critical: #dc2626;
-  --color-status-info: #2563eb;
+  --color-status-online: #10b981;
+  --color-status-warn: #f59e0b;
+  --color-status-critical: #ef4444;
+  --color-status-info: #6366f1;
   --color-status-neutral: #6b7280;
 
   /* Text */
@@ -34,17 +34,18 @@
   --color-text-muted: #6b7280;
   --color-text-faint: #9ca3af;
 
-  /* Accent */
-  --color-accent: #2563eb;
-  --color-accent-light: #eff6ff;
+  /* Warm Orange Accent */
+  --color-accent: #ff7a29;
+  --color-accent-hover: #f96815;
+  --color-accent-light: #fff4ec;
 }
 
 /* ── Reset & Base ─────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; }
 
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  background-color: #f0f2f5;
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: #f4f5f9;
   color: #111827;
   font-size: 14px;
   line-height: 1.5;
@@ -52,26 +53,30 @@ body {
 }
 
 /* ── Scrollbars ───────────────────────────────────────────── */
-::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+::-webkit-scrollbar-thumb { background: #d8dce6; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: #b8c0d0; }
 
 /* ── Layout Primitives ────────────────────────────────────── */
 .cr-sidebar {
-  width: 220px;
+  width: 248px;
   flex-shrink: 0;
-  background: #1a1d23;
+  background: #ffffff;
   height: 100vh;
   position: sticky;
   top: 0;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid #252930;
+  border-right: 1px solid #eceef4;
   overflow: hidden;
+  transition: width 0.22s ease;
 }
 
-/* Inner wrapper inherits flex column from parent */
+.cr-sidebar.collapsed {
+  width: 78px;
+}
+
 .cr-sidebar > div {
   flex: 1;
   display: flex;
@@ -82,96 +87,64 @@ body {
 .cr-main {
   flex: 1;
   overflow: auto;
-  background: #f0f2f5;
+  background: #f4f5f9;
   min-height: 100vh;
 }
 
-/* ── Control Room Panel (white card) ──────────────────────── */
+/* ── SaaS Card Panel (white card) ─────────────────────────── */
 .cr-panel {
   background: #ffffff;
-  border: 1px solid #dde1e7;
-  border-radius: 6px;
-}
-
-.cr-panel-header {
-  padding: 12px 16px;
-  border-bottom: 1px solid #e5e7eb;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: #fafafa;
-}
-
-.cr-panel-title {
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #374151;
-}
-
-/* ── Status Bar / Top strip ───────────────────────────────── */
-.cr-statusbar {
-  background: #1a1d23;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  padding: 0 16px;
-  gap: 20px;
-  border-bottom: 1px solid #252930;
-  flex-shrink: 0;
-}
-
-.cr-status-item {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  font-family: 'JetBrains Mono', monospace;
-  color: #8b9099;
-}
-
-.cr-status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.cr-status-dot.live { background: #16a34a; }
-.cr-status-dot.warn { background: #d97706; }
-.cr-status-dot.off { background: #6b7280; }
-
-/* ── KPI / Metric Card ────────────────────────────────────── */
-.cr-metric {
-  background: #fff;
-  border: 1px solid #dde1e7;
-  border-radius: 6px;
-  padding: 16px;
-  position: relative;
+  border: 1px solid #eef0f6;
+  border-radius: 16px;
+  box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.04);
   overflow: hidden;
 }
 
+.cr-panel-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid #f1f3f8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #ffffff;
+}
+
+.cr-panel-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #111827;
+}
+
+/* ── KPI / Metric Card ────────────────────────────────────── */
+.cr-metric {
+  background: #ffffff;
+  border: 1px solid #eef0f6;
+  border-radius: 16px;
+  padding: 18px 20px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.04);
+}
+
 .cr-metric-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: #6b7280;
   margin-bottom: 8px;
 }
 
 .cr-metric-value {
   font-size: 28px;
-  font-weight: 700;
+  font-weight: 800;
   color: #111827;
-  font-family: 'JetBrains Mono', monospace;
-  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
   margin-bottom: 6px;
 }
 
 .cr-metric-sub {
-  font-size: 11px;
+  font-size: 12px;
   color: #9ca3af;
 }
 
@@ -179,8 +152,9 @@ body {
   position: absolute;
   top: 0;
   left: 0;
-  width: 3px;
+  width: 4px;
   height: 100%;
+  background: linear-gradient(180deg, #ff993a 0%, #ff6b26 100%);
 }
 
 /* ── Table Styles ─────────────────────────────────────────── */
@@ -191,12 +165,12 @@ body {
 }
 
 .cr-table thead tr {
-  border-bottom: 1px solid #e5e7eb;
-  background: #f9fafb;
+  border-bottom: 1px solid #eef0f6;
+  background: #f9fafc;
 }
 
 .cr-table thead th {
-  padding: 8px 12px;
+  padding: 11px 14px;
   text-align: left;
   font-size: 11px;
   font-weight: 700;
@@ -207,14 +181,14 @@ body {
 }
 
 .cr-table tbody tr {
-  border-bottom: 1px solid #f3f4f6;
-  transition: background 0.1s;
+  border-bottom: 1px solid #f3f5f9;
+  transition: background 0.12s;
 }
 
-.cr-table tbody tr:hover { background: #f9fafb; }
+.cr-table tbody tr:hover { background: #fffaf6; }
 
 .cr-table tbody td {
-  padding: 10px 12px;
+  padding: 12px 14px;
   color: #374151;
   vertical-align: middle;
 }
@@ -225,93 +199,101 @@ body {
 .cr-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
-  border-radius: 3px;
+  padding: 3px 9px;
+  border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.01em;
   white-space: nowrap;
 }
 
-.cr-badge-green  { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
-.cr-badge-blue   { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
-.cr-badge-amber  { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
-.cr-badge-red    { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
-.cr-badge-gray   { background: #f9fafb; color: #374151; border: 1px solid #e5e7eb; }
-.cr-badge-purple { background: #faf5ff; color: #6d28d9; border: 1px solid #ddd6fe; }
+.cr-badge-green  { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
+.cr-badge-blue   { background: #fff4ec; color: #ea580c; border: 1px solid #fed7aa; }
+.cr-badge-amber  { background: #fffbeb; color: #d97706; border: 1px solid #fde68a; }
+.cr-badge-red    { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+.cr-badge-gray   { background: #f4f5f9; color: #4b5563; border: 1px solid #e5e7eb; }
+.cr-badge-purple { background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; }
 
 /* ── Button Styles ────────────────────────────────────────── */
 .cr-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 7px 14px;
-  border-radius: 4px;
-  font-size: 12px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: all 0.15s;
+  transition: all 0.16s ease;
   white-space: nowrap;
   font-family: inherit;
 }
 
 .cr-btn-primary {
-  background: #2563eb;
-  color: white;
-  border-color: #1d4ed8;
+  background: linear-gradient(135deg, #ff993a 0%, #ff6b26 100%);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 6px 16px -4px rgba(255, 118, 39, 0.35);
 }
-.cr-btn-primary:hover { background: #1d4ed8; }
+.cr-btn-primary:hover {
+  filter: brightness(0.96);
+  transform: translateY(-0.5px);
+}
 
 .cr-btn-secondary {
-  background: white;
+  background: #ffffff;
   color: #374151;
-  border-color: #d1d5db;
+  border-color: #e2e6ef;
 }
-.cr-btn-secondary:hover { background: #f9fafb; border-color: #9ca3af; }
+.cr-btn-secondary:hover { background: #f8f9fc; border-color: #cbd5e1; }
 
 .cr-btn-danger {
   background: #fef2f2;
-  color: #b91c1c;
+  color: #dc2626;
   border-color: #fecaca;
 }
-.cr-btn-danger:hover { background: #dc2626; color: white; border-color: #dc2626; }
+.cr-btn-danger:hover { background: #ef4444; color: #ffffff; border-color: #ef4444; }
 
 .cr-btn-ghost {
   background: transparent;
   color: #6b7280;
   border-color: transparent;
-  padding: 5px 8px;
+  padding: 6px 10px;
 }
-.cr-btn-ghost:hover { background: #f3f4f6; color: #111827; }
+.cr-btn-ghost:hover { background: #f4f5f9; color: #111827; }
 
-.cr-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.cr-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
 /* ── Form Input ───────────────────────────────────────────── */
 .cr-input {
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid #d1d5db;
-  border-radius: 4px;
+  padding: 9px 13px;
+  border: 1px solid #e2e6ef;
+  border-radius: 10px;
   font-size: 13px;
   color: #111827;
-  background: #fff;
+  background: #ffffff;
   font-family: inherit;
   outline: none;
-  transition: border-color 0.15s;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-.cr-input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.08); }
+.cr-input:focus {
+  border-color: #ff8a2b;
+  box-shadow: 0 0 0 3px rgba(255, 138, 43, 0.14);
+}
 .cr-input::placeholder { color: #9ca3af; }
 
 .cr-label {
   display: block;
   font-size: 11px;
   font-weight: 700;
-  color: #374151;
+  color: #4b5563;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin-bottom: 5px;
+  letter-spacing: 0.05em;
+  margin-bottom: 6px;
 }
 
 /* ── Section heading row ─────────────────────────────────── */
@@ -323,12 +305,12 @@ body {
 }
 
 .cr-section-title {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   color: #111827;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
 }
 
 /* ── Sidebar Nav Item ─────────────────────────────────────── */
@@ -336,36 +318,39 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 12px;
-  border-radius: 4px;
+  padding: 9px 12px;
+  border-radius: 12px;
   font-size: 13px;
   font-weight: 500;
-  color: #8b9099;
+  color: #4b5563;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: all 0.16s ease;
   text-decoration: none;
   white-space: nowrap;
   overflow: hidden;
+  margin-bottom: 2px;
 }
 
 .cr-nav-item:hover {
-  background: rgba(255,255,255,0.06);
-  color: #e2e8f0;
+  background: #f6f7fb;
+  color: #111827;
 }
 
 .cr-nav-item.active {
-  background: #2563eb;
+  background: linear-gradient(90deg, #ff993a 0%, #ff6e27 100%);
   color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 8px 18px -4px rgba(255, 110, 39, 0.42);
 }
 
 .cr-nav-section {
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #4b5563;
+  letter-spacing: 0.09em;
+  color: #9ca3af;
   padding: 0 12px;
-  margin: 12px 0 4px;
+  margin: 14px 0 6px;
 }
 
 /* ── Modal overlay ────────────────────────────────────────── */
@@ -376,42 +361,44 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0,0,0,0.4);
+  background: rgba(15, 23, 42, 0.38);
+  backdrop-filter: blur(3px);
   padding: 16px;
 }
 
 .cr-modal {
-  background: white;
-  border-radius: 6px;
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1px solid #eef0f6;
   width: 100%;
   max-width: 520px;
   max-height: 90vh;
   overflow-y: auto;
-  box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
 }
 
 .cr-modal-header {
-  padding: 14px 18px;
-  border-bottom: 1px solid #e5e7eb;
+  padding: 16px 20px;
+  border-bottom: 1px solid #f1f3f8;
   display: flex;
   align-items: center;
   justify-content: space-between;
   position: sticky;
   top: 0;
-  background: white;
+  background: #ffffff;
   z-index: 1;
 }
 
 .cr-modal-title {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   color: #111827;
 }
 
-.cr-modal-body { padding: 18px; }
+.cr-modal-body { padding: 20px; }
 .cr-modal-footer {
-  padding: 12px 18px;
-  border-top: 1px solid #e5e7eb;
+  padding: 14px 20px;
+  border-top: 1px solid #f1f3f8;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -425,12 +412,12 @@ body {
 }
 
 .cr-search input {
-  padding-left: 32px;
+  padding-left: 34px;
 }
 
 .cr-search-icon {
   position: absolute;
-  left: 9px;
+  left: 11px;
   color: #9ca3af;
   pointer-events: none;
 }
@@ -438,13 +425,13 @@ body {
 /* ── Tab nav ──────────────────────────────────────────────── */
 .cr-tabs {
   display: flex;
-  border-bottom: 1px solid #e5e7eb;
-  gap: 0;
+  border-bottom: 1px solid #eef0f6;
+  gap: 4px;
 }
 
 .cr-tab {
-  padding: 10px 16px;
-  font-size: 12px;
+  padding: 12px 16px;
+  font-size: 12.5px;
   font-weight: 600;
   color: #6b7280;
   border-bottom: 2px solid transparent;
@@ -454,23 +441,21 @@ body {
   border-left: none;
   border-right: none;
   font-family: inherit;
-  transition: all 0.12s;
+  transition: all 0.14s;
   display: flex;
   align-items: center;
   gap: 6px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
-.cr-tab:hover { color: #374151; background: #f9fafb; }
-.cr-tab.active { color: #2563eb; border-bottom-color: #2563eb; }
+.cr-tab:hover { color: #111827; background: #fafbfc; }
+.cr-tab.active { color: #ff6b26; border-bottom-color: #ff7a29; }
 
 /* ── Skeleton loading ─────────────────────────────────────── */
 .cr-skeleton {
-  background: linear-gradient(90deg, #f0f2f5 25%, #e5e7eb 50%, #f0f2f5 75%);
+  background: linear-gradient(90deg, #f1f3f8 25%, #e5e9f2 50%, #f1f3f8 75%);
   background-size: 200% 100%;
   animation: cr-shimmer 1.4s infinite;
-  border-radius: 3px;
+  border-radius: 8px;
 }
 
 @keyframes cr-shimmer {
@@ -479,11 +464,18 @@ body {
 }
 
 /* ── Page wrapper ─────────────────────────────────────────── */
-/* Regular pages — content scrolls within fixed-height container */
-.cr-page { padding: 20px; display: flex; flex-direction: column; gap: 16px; height: 100%; overflow-y: auto; }
+.cr-page {
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 100%;
+}
 
-/* Full-screen page (Control Room) — manages its own internal layout */
-.cr-page-fullscreen { height: 100%; overflow: hidden; }
+.cr-page-fullscreen {
+  height: 100%;
+  overflow: hidden;
+}
 
 /* ── Utility ──────────────────────────────────────────────── */
 .mono { font-family: 'JetBrains Mono', monospace; }
