@@ -102,7 +102,7 @@ function DeveloperManageAdmins() {
         headers: { Authorization: `Bearer ${TOKEN()}` },
       });
       if (res.data.status === 1) {
-        setInvitations(prev => prev.filter(i => i._id !== invId));
+        setInvitations(prev => prev.filter(i => (i._id || i.id) !== invId));
         Toast.success("Invitation cancelled");
       } else {
         Toast.error(res.data.msg || "Failed to cancel invitation");
@@ -308,8 +308,9 @@ function DeveloperManageAdmins() {
                           expired:  { color: "#94a3b8", bg: "#f8fafc", border: "#e2e8f0" },
                         };
                         const sc = statusColors[inv.status] || statusColors.expired;
+                        const invKey = inv._id || inv.id;
                         return (
-                          <tr key={inv._id} style={{ borderBottom: "1px solid #f8fafc", background: "#fff" }}
+                          <tr key={invKey} style={{ borderBottom: "1px solid #f8fafc", background: "#fff" }}
                             onMouseEnter={e => e.currentTarget.style.background = "#f8fafc"}
                             onMouseLeave={e => e.currentTarget.style.background = "#fff"}>
                             <td style={{ padding: "12px 14px", fontSize: "13px", fontWeight: 600, color: "#0f172a" }}>{inv.firstName} {inv.lastName}</td>
@@ -324,7 +325,7 @@ function DeveloperManageAdmins() {
                             <td style={{ padding: "12px 14px", textAlign: "right" }}>
                               {inv.status === "pending" && (
                                 <button
-                                  onClick={() => handleCancelInvitation(inv._id)}
+                                  onClick={() => handleCancelInvitation(invKey)}
                                   style={{ padding: "5px 10px", border: "1.5px solid #fecdd3", background: "#fff1f2", color: "#dc2626", borderRadius: "7px", fontSize: "11px", fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "4px" }}
                                   onMouseEnter={e => { e.currentTarget.style.background = "#dc2626"; e.currentTarget.style.color = "#fff"; }}
                                   onMouseLeave={e => { e.currentTarget.style.background = "#fff1f2"; e.currentTarget.style.color = "#dc2626"; }}
@@ -357,6 +358,7 @@ function DeveloperManageAdmins() {
             setActiveTab("invitations");
             setShowAddModal(false);
             fetchInvitations();
+            fetchAdmins();
           }}
         />
       )}
