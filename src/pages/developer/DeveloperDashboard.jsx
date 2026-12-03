@@ -394,6 +394,9 @@ export default function DeveloperDashboard() {
               <div style={{ fontSize:"8px", color:"#1e3040", letterSpacing:"0.1em" }}>OPERATOR</div>
               <div style={{ fontSize:"11px", fontWeight:700, color:"#c9d6e3" }}>{getGreeting()}, {adminName.toUpperCase()}</div>
             </div>
+            <button onClick={() => navigate(`${import.meta.env.VITE_DEVELOPER_ROUTE || ""}/developer/dashboard/batches`)} style={{ background:"#0d1526", color:"#60a5fa", padding:"4px 8px", fontSize:"9px", border:"1px solid #2563eb55", borderRadius:"2px", cursor:"pointer", fontFamily:"'JetBrains Mono',monospace" }}>
+              🎓 Alumni Batches
+            </button>
             <button onClick={() => setShowSettingsModal(true)} style={{ background:"#0d1526", color:"#a8bcc8", padding:"4px 8px", fontSize:"9px", border:"1px solid #1a2540", borderRadius:"2px", cursor:"pointer", fontFamily:"'JetBrains Mono',monospace" }}>
               ⚙️ Settings
             </button>

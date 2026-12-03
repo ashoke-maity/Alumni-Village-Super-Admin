@@ -17,6 +17,7 @@ import DeveloperStories from '../pages/developer/DeveloperStories';
 import DeveloperDonations from '../pages/developer/DeveloperDonations';
 import DeveloperSettings from '../pages/developer/DeveloperSettings';
 import DeveloperControlRoom from '../pages/developer/DeveloperControlRoom';
+import DeveloperBatchMessaging from '../pages/developer/DeveloperBatchMessaging';
 import NotFound from '../pages/NotFound';
 
 const developerRoute = import.meta.env.VITE_DEVELOPER_ROUTE;
@@ -57,6 +58,7 @@ function AppContent() {
           <Route path={`${developerRoute}/developer/dashboard`} element={<DeveloperDashboard />} />
           <Route path={`${developerRoute}/developer/dashboard/users`} element={<DeveloperManageUsers />} />
           <Route path={`${developerRoute}/developer/dashboard/admins`} element={<DeveloperManageAdmins />} />
+          <Route path={`${developerRoute}/developer/dashboard/batches`} element={<DeveloperBatchMessaging />} />
           <Route path={`${developerRoute}/developer/dashboard/settings`} element={<DeveloperSettings />} />
           <Route path={`${developerRoute}/developer/dashboard/events`} element={<DeveloperEvents />} />
           <Route path={`${developerRoute}/developer/dashboard/jobs`} element={<DeveloperJobPosting />} />

@@ -6,6 +6,7 @@ const navItems = (developerRoute) => [
   { id: 1, label: "Dashboard", icon: "🏠", href: `${developerRoute}/developer/dashboard`, exact: true },
   { id: 2, label: "Manage Users", icon: "👥", href: `${developerRoute}/developer/dashboard/users` },
   { id: 3, label: "Manage Admins", icon: "🛡️", href: `${developerRoute}/developer/dashboard/admins` },
+  { id: 3.5, label: "Alumni Batches", icon: "🎓", href: `${developerRoute}/developer/dashboard/batches` },
   { id: 4, label: "Developer Team", icon: "💻", href: `${developerRoute}/developer/dashboard/developers` },
   { id: 4.1, label: "User Notices", icon: "📢", href: `${developerRoute}/developer/dashboard/announcements` },
   { id: 4.5, label: "Admin Notices", icon: "📋", href: `${developerRoute}/developer/dashboard/admin-announcements` },

@@ -9,6 +9,7 @@ import DeveloperAdminAnnouncements from "./DeveloperAdminAnnouncements";
 import DeveloperAnnouncements from "./DeveloperAnnouncements";
 import DeveloperDonations from "./DeveloperDonations";
 import DeveloperPostControl from "./DeveloperPostControl";
+import DeveloperBatchMessaging from "./DeveloperBatchMessaging";
 
 const API   = import.meta.env.VITE_DEVELOPER_API_URL;
 const TOKEN = () => localStorage.getItem("developerAuthToken");
@@ -279,6 +280,7 @@ export default function DeveloperControlRoom() {
                         <button onClick={() => setActiveTab("userNotices")} style={{ background:"#0d1526", border:"1px solid #111c2e", borderRadius:"2px", padding:"4px", color:"#60a5fa", fontSize:"8px", cursor:"pointer", fontFamily:"inherit" }}>User Notices</button>
                       <button onClick={() => setActiveTab("donations")} style={{ background:"#0d1526", border:"1px solid #111c2e", borderRadius:"2px", padding:"4px", color:"#34d399", fontSize:"8px", cursor:"pointer", fontFamily:"inherit" }}>Donations</button> 
                       <button onClick={() => setActiveTab("postControl")} style={{ background:"#0d1526", border:"1px solid #111c2e", borderRadius:"2px", padding:"4px", color:"#c084fc", fontSize:"8px", cursor:"pointer", fontFamily:"inherit" }}>Admin Post Control</button>
+                      <button onClick={() => setActiveTab("batches")} style={{ gridColumn:"1 / -1", background:"#0d1526", border:"1px solid #2563eb55", borderRadius:"2px", padding:"5px", color:"#60a5fa", fontSize:"8.5px", fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>🎓 Alumni Batches &amp; Messaging</button>
                     </div>
                   </div>
                   
@@ -418,6 +420,13 @@ export default function DeveloperControlRoom() {
         {activeTab === "postControl" && (
           <div style={{ height:"100%", overflowY:"auto", background:"#f0f2f5" }}>
             <DeveloperPostControl />
+          </div>
+        )}
+
+        {/* ------------------------------- ALUMNI BATCHES TAB ------------------------------- */}
+        {activeTab === "batches" && (
+          <div style={{ height:"100%", overflowY:"auto", background:"#f0f2f5" }}>
+            <DeveloperBatchMessaging />
           </div>
         )}
 
