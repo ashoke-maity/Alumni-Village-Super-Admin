@@ -7,7 +7,7 @@ import DeveloperManageUsers from "./DeveloperManageUsers";
 import DeveloperManageAdmins from "./DeveloperManageAdmins";
 import DeveloperAdminAnnouncements from "./DeveloperAdminAnnouncements";
 import DeveloperAnnouncements from "./DeveloperAnnouncements";
-import DeveloperDonations from "./DeveloperDonations";
+import DeveloperModeration from "./DeveloperModeration";
 import DeveloperPostControl from "./DeveloperPostControl";
 import DeveloperBatchMessaging from "./DeveloperBatchMessaging";
 import { RefreshCw, ArrowLeft, ShieldAlert, Search, Trash2 } from "lucide-react";
@@ -139,7 +139,6 @@ export default function DeveloperControlRoom() {
     admin_event_posting_enabled: true,
     admin_story_posting_enabled: true,
     admin_announcements_enabled: true,
-    admin_donations_enabled: true,
     user_portal_enabled: true,
     user_login_enabled: true,
     user_registration_enabled: true,
@@ -260,7 +259,6 @@ export default function DeveloperControlRoom() {
     controls.admin_event_posting_enabled,
     controls.admin_story_posting_enabled,
     controls.admin_announcements_enabled,
-    controls.admin_donations_enabled,
   ].filter(Boolean).length;
 
   const userOn = [
@@ -416,7 +414,7 @@ export default function DeveloperControlRoom() {
                         { id: "admins", label: "Manage Admins" },
                         { id: "notices", label: "Admin Notices" },
                         { id: "userNotices", label: "User Notices" },
-                        { id: "donations", label: "Donations" },
+                        { id: "moderation", label: "Ban & Reports" },
                         { id: "postControl", label: "Post Control" },
                       ].map((btn) => (
                         <button
@@ -446,7 +444,7 @@ export default function DeveloperControlRoom() {
               {/* Admin Portal Controls */}
               <PanelCard
                 title="Admin Portal Controls"
-                badge={`${adminOn}/7 Online`}
+                badge={`${adminOn}/6 Online`}
                 badgeTone="amber"
               >
                 <div className="p-4 space-y-2">
@@ -510,16 +508,6 @@ export default function DeveloperControlRoom() {
                     }
                     loading={ctrlLoading.admin_announcements_enabled}
                     danger={!controls.admin_announcements_enabled}
-                  />
-                  <ControlSwitch
-                    label="Donations"
-                    sublabel="Donation portal for users"
-                    on={controls.admin_donations_enabled}
-                    onToggle={(v) =>
-                      handleToggle("admin_donations_enabled", "Donations", v)
-                    }
-                    loading={ctrlLoading.admin_donations_enabled}
-                    danger={!controls.admin_donations_enabled}
                   />
                 </div>
               </PanelCard>
@@ -734,7 +722,7 @@ export default function DeveloperControlRoom() {
         {activeTab === "admins" && <DeveloperManageAdmins />}
         {activeTab === "notices" && <DeveloperAdminAnnouncements />}
         {activeTab === "userNotices" && <DeveloperAnnouncements />}
-        {activeTab === "donations" && <DeveloperDonations />}
+        {activeTab === "moderation" && <DeveloperModeration />}
         {activeTab === "postControl" && <DeveloperPostControl />}
         {activeTab === "batches" && <DeveloperBatchMessaging />}
       </div>

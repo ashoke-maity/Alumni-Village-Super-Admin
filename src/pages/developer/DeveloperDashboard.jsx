@@ -99,7 +99,6 @@ export default function DeveloperDashboard() {
     user_login_enabled: true,
     smtp_enabled: true,
     server_lockdown: false,
-    admin_donations_enabled: true,
   });
 
   const [usersList, setUsersList] = useState([]);

@@ -14,7 +14,7 @@ import DeveloperJobPosting from '../pages/developer/DeveloperJobPosting';
 import DeveloperList from '../pages/developer/DeveloperList';
 import DeveloperEvents from '../pages/developer/DeveloperEvents';
 import DeveloperStories from '../pages/developer/DeveloperStories';
-import DeveloperDonations from '../pages/developer/DeveloperDonations';
+import DeveloperModeration from '../pages/developer/DeveloperModeration';
 import DeveloperSettings from '../pages/developer/DeveloperSettings';
 import DeveloperControlRoom from '../pages/developer/DeveloperControlRoom';
 import DeveloperBatchMessaging from '../pages/developer/DeveloperBatchMessaging';
@@ -66,7 +66,7 @@ function AppContent() {
           <Route path={`${developerRoute}/developer/dashboard/announcements`} element={<DeveloperAnnouncements />} />
           <Route path={`${developerRoute}/developer/dashboard/developers`} element={<DeveloperList />} />
           <Route path={`${developerRoute}/developer/dashboard/admin-announcements`} element={<DeveloperAdminAnnouncements />} />
-          <Route path={`${developerRoute}/developer/dashboard/donations`} element={<DeveloperDonations />} />
+          <Route path={`${developerRoute}/developer/dashboard/moderation`} element={<DeveloperModeration />} />
           <Route path={`${developerRoute}/developer/dashboard/control-room`} element={<DeveloperControlRoom />} />
         </Route>
 
